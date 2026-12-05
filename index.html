@@ -26,11 +26,15 @@ const frame=document.getElementById('app');
 frame.addEventListener('load',()=>{document.getElementById('boot').style.display='none';frame.style.display='block';});
 let waitingWorker=null;
 const updateBar=document.getElementById('update');
-updateBar.querySelector('button').addEventListener('click',()=>{if(waitingWorker){waitingWorker.postMessage({type:'SKIP_WAITING'});waitingWorker.addEventListener('statechange',()=>{if(waitingWorker.state==='activated')location.reload();});}});
+function showUpdate(w){waitingWorker=w;updateBar.style.display='flex';}
+updateBar.querySelector('button').addEventListener('click',()=>{if(waitingWorker){waitingWorker.addEventListener('statechange',()=>{if(waitingWorker.state==='activated')location.reload();});waitingWorker.postMessage({type:'SKIP_WAITING'});}});
 if('serviceWorker' in navigator){
-navigator.serviceWorker.register('sw.js?v=4').then(reg=>{
-if(reg.waiting){waitingWorker=reg.waiting;updateBar.style.display='flex';}
-reg.addEventListener('updatefound',()=>{const installing=reg.installing;installing.addEventListener('statechange',()=>{if(installing.state==='installed'&&navigator.serviceWorker.controller){waitingWorker=installing;updateBar.style.display='flex';}});});
+navigator.serviceWorker.register('sw.js?v=5').then(reg=>{
+if(reg.waiting&&navigator.serviceWorker.controller)showUpdate(reg.waiting);
+reg.addEventListener('updatefound',()=>{const w=reg.installing;if(!w)return;w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)showUpdate(w);});});
+const check=()=>reg.update().catch(()=>{});
+check();
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')check();});
 });
 }
 </script>
