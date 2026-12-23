@@ -1,0 +1,29 @@
+name: Compatibilidade com fichas antigas
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  legado:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Instalar Playwright
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+      - name: Gerar fixtures a partir dos builds antigos do repositório
+        run: |
+          mkdir -p /tmp/fixtures
+          for f in c-Singular-v2_v0_13_1.html c-Singular-v2_v0_13_4.html; do
+            python testes/legado/gerar_fixture.py "$f" /tmp/fixtures || echo "::warning::fixture não gerada para $f"
+          done
+      - name: Testar o index.html atual contra as fixtures
+        run: python testes/legado/test_legado.py index.html /tmp/fixtures
