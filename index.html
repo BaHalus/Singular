@@ -18,7 +18,7 @@
     + '@media print{#sg-boot,#sg-chip{display:none!important}}';
   document.head.appendChild(st);
   var d = document.createElement('div'); d.id = 'sg-boot'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
-  d.innerHTML = '<div class="sgb-card"><div class="sgb-title">Singular-v2</div><div class="sgb-ver">v0.14.2</div><div class="sgb-bar"><i></i></div>'
+  d.innerHTML = '<div class="sgb-card"><div class="sgb-title">Singular-v2</div><div class="sgb-ver">v0.14.21</div><div class="sgb-bar"><i></i></div>'
     + '<ul><li class="on">⏳ Carregando o programa…</li><li>○ Biblioteca</li><li>○ Módulo avançado</li></ul></div>';
   document.documentElement.appendChild(d);
 })();
@@ -792,9 +792,9 @@ setTimeout(()=>{window.updateAll();},700);
 <!-- v0.0.138: picker de Raça/Meta usa exatamente o catálogo projetado (inclui GCT); modos pkg_* reconhecidos pelo gate do picker. -->
 <!-- SINGULAR v0.0.138: catálogos Raça/Meta separados, projeção completa de .gct e modificadores específicos de FA/Mo. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Singular-v2 0.14.2</title>
+    <title>Singular-v2 0.14.21</title>
     <!-- ⚠️ FONTE ÚNICA DA VERSÃO: edite o content da meta abaixo para subir de versão. Nenhum outro lugar do arquivo deve carregar este número. -->
-    <meta name="app-version" content="0.14.2">
+    <meta name="app-version" content="0.14.21">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0b0b0b">
     <meta name="mobile-web-app-capable" content="yes">
@@ -6179,18 +6179,29 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
   function renderPicker(q) {
     const list = document.getElementById('_pwp_list'); if (!list) return;
     const nq = modKey(q).replace(/\s+/g, ' '), nraw = String(q || '').toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '');
-    const all = allMods(), seen = new Set(), rows = [];
-    all.forEach((t, idx) => { const I = window._sgModInfo ? window._sgModInfo(t) : null, k = I ? [I.name, I.kind, I.value, I.notes, I.ref].join('|') : String(t[0]) + '|' + t[1]; if (seen.has(k)) return; if (nraw && !String(t[0]).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').includes(nraw)) return; seen.add(k); rows.push([t, idx]); });
+    const all = allMods(), seen = new Set(), varSeen = new Set(), rows = [];
+    all.forEach((t, idx) => { const I = window._sgModInfo ? window._sgModInfo(t) : null, k = I ? [I.name, I.kind, I.value, I.notes, I.ref].join('|') : String(t[0]) + '|' + t[1]; if (seen.has(k)) return; if (nraw && !String(t[0]).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').includes(nraw)) return; { const _vk = window._habVarKeyFor && window._habVarKeyFor(t[0]); if (_vk) { if (varSeen.has(_vk)) return; varSeen.add(_vk); } } seen.add(k); rows.push([t, idx]); });
     list.innerHTML = rows.slice(0, 250).map(([t, idx]) => {
-      const I = window._sgModInfo ? window._sgModInfo(t) : null, pct = I ? (I.kind === 'mult' ? '×' + I.value : I.kind === 'add' ? (I.value >= 0 ? '+' : '') + I.value + ' pts' : fmtPct(I.value)) : fmtPct(num(t[1]));
+      const I = window._sgModInfo ? window._sgModInfo(t) : null, pct = I ? (I.kind === 'mult' ? '×' + I.value : I.kind === 'add' ? (I.value >= 0 ? '+' : '') + I.value + ' pts' : fmtPct(I.value)) : fmtPct(num(t[1])), _vk2 = window._habVarKeyFor && window._habVarKeyFor(t[0]), _note = _vk2 ? 'Custo variável: a calculadora aplica a regra do livro.' : (I ? I.notes : t[4]);
       return '<div data-pwp="' + idx + '" style="padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-size:.7rem;display:flex;justify-content:space-between;align-items:center;gap:8px;">'
-        + '<span style="flex:1;min-width:0;"><span>' + esc(t[0]) + (t[2] ? ' <span style="opacity:.35;font-size:.6rem;">' + esc(t[2]) + '</span>' : '') + window._sgSrcTag(t[0]) + (t[3] ? ' <span style="opacity:.6;font-size:.58rem;">por nível</span>' : '') + '</span>'
-        + ((I ? I.notes : t[4]) ? '<span style="display:block;font-size:.6rem;color:var(--grey);margin-top:1px;font-style:italic;white-space:normal;">' + esc(String(I ? I.notes : t[4]).slice(0, 200)) + '</span>' : '') + '</span>'
-        + '<span style="font-weight:bold;color:var(--gold);flex-shrink:0;">' + pct + '</span></div>';
+        + '<span style="flex:1;min-width:0;"><span>' + esc(_vk2 ? window._habVarName(_vk2) : t[0]) + (t[2] ? ' <span style="opacity:.35;font-size:.6rem;">' + esc(t[2]) + '</span>' : '') + window._sgSrcTag(t[0]) + window._sgAttackTag(t[0]) + (t[3] && !_vk2 ? ' <span style="opacity:.6;font-size:.58rem;">por nível</span>' : '') + '</span>'
+        + (_note ? '<span style="display:block;font-size:.6rem;color:var(--grey);margin-top:1px;font-style:italic;white-space:normal;">' + esc(String(_note).slice(0, 200)) + '</span>' : '') + '</span>'
+        + '<span style="font-weight:bold;color:var(--gold);flex-shrink:0;">' + (_vk2 ? 'variável' : pct) + '</span></div>';
     }).join('') + (rows.length > 250 ? '<div style="padding:8px 12px;font-size:.65rem;opacity:.6;">Mostrando 250 de ' + rows.length + ': refine a busca.</div>' : '') + (rows.length ? '' : '<div style="padding:12px;font-size:.7rem;opacity:.6;">Nada encontrado.</div>');
     list.onclick = e => {
       const row = e.target.closest('[data-pwp]'); if (!row || !pickState) return;
       const t = allMods()[Number(row.dataset.pwp)]; if (!t) return;
+      const _vk = window._habVarKeyFor && window._habVarKeyFor(t[0]);   // v0.14.6: modificador de custo variável abre a calculadora
+      if (_vk && typeof window._habVarPicker === 'function') {
+        const pid = pickState.powerId, abi = pickState.ab;
+        window._habVarPicker(c => {
+          const s1 = state(), pw1 = s1.powers.find(x => x.id === pid), a1 = pw1 && pw1.abilities[abi]; if (!a1) return;
+          a1.mods.push({name: c.name, type: 'pct', pct: c.pct, src: 'int'});
+          if (window.__sgPMulti) { if (window.__sgToast) window.__sgToast('✓ ' + c.name + ' adicionado'); } else closePicker();
+          save(s1); say('“' + c.name + '” (' + fmtPct(c.pct) + ') adicionado a ' + a1.name + '.');
+        }, _vk);
+        return;
+      }
       const s0 = state(), pw = s0.powers.find(x => x.id === pickState.powerId), a = pw && pw.abilities[pickState.ab]; if (!a) return closePicker();
       const lv = t[3] ? clampInt((document.getElementById('_pwp_lv') || {}).value, 1, 20) : 1, o = srcOf(t[0]);
       let m; const I = window._sgModInfo ? window._sgModInfo(t) : null;
@@ -6287,25 +6298,6 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     closePsiPicker(); save(s0);
     say('“' + t.n + '” adicionada a ' + pw.name + '.' + skillMsg + warn);
   }
-  const vmState = {};   // por poder; transitório
-  const vm = pid => vmState[pid] || (vmState[pid] = {key: '', vals: {}});
-  function varUI(pid) {
-    const st = vm(pid), v = VARBY[st.key];
-    let h = '<div class="pw-edit" style="margin-top:6px"><div class="pw-meta"><b>Modificadores de custo variável</b> (o valor continua editável na habilidade depois de adicionado)</div>'
-      + '<select class="pw-in" data-pw-f="v_sel" data-pw-id="' + pid + '"><option value="">— escolher —</option>' + VARMODS.map(x => '<option value="' + x.key + '"' + (st.key === x.key ? ' selected' : '') + '>' + (x.kind === 'a' ? '＋ ' : '－ ') + esc(x.name) + '</option>').join('') + '</select>';
-    if (!v) return h + '</div>';
-    const vals = Object.assign(varDefaults(v.key), st.vals), c = v.calc(vals);
-    h += '<div class="pw-grid">' + v.controls.map(ct => {
-      const at = ' data-pw-f="v_val" data-pw-k="' + ct.id + '" data-pw-id="' + pid + '"';
-      if (ct.type === 'select') return '<div class="pw-field"><label>' + esc(ct.label) + '</label><select' + at + '>' + ct.opts.map(o => '<option value="' + esc(o[1]) + '"' + (String(vals[ct.id]) === String(o[1]) ? ' selected' : '') + '>' + esc(o[0]) + '</option>').join('') + '</select></div>';
-      if (ct.type === 'check') return '<div class="pw-field"><label>&nbsp;</label><label style="display:flex;gap:5px;align-items:center"><input type="checkbox"' + at + (vals[ct.id] ? ' checked' : '') + '> ' + esc(ct.label) + '</label></div>';
-      return '<div class="pw-field"><label>' + esc(ct.label) + '</label><input type="number" min="' + ct.min + '" max="' + ct.max + '" value="' + esc(vals[ct.id]) + '"' + at + '></div>';
-    }).join('') + '</div>';
-    h += '<div class="pw-meta"><b>Resultado: ' + esc(c.label) + ' ' + fmtPct(c.pct) + '</b></div><div class="pw-meta">' + esc(v.rule) + ' <i>(' + esc(v.src) + ')</i></div>'
-      + '<div class="pw-actions" style="margin-top:4px"><button class="pw-btn" data-pw-act="addv" data-pw-id="' + pid + '">+ Adicionar à habilidade escolhida acima</button></div>';
-    return h + '</div>';
-  }
-
   function render(force) {
     const PS = window.SINGULAR_POWER_SECTIONS; if (!PS) return;
     const sec = PS.ensureSection(ID); if (!sec) return;
@@ -6320,7 +6312,7 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     const s = state(), c = calc(s);
     const ig = integrated();
     const igByKind = {}; ig.forEach(x => { igByKind[nativeKind(x.sec)] = x; });
-    const sig = JSON.stringify(s) + JSON.stringify(ig) + '|' + flash + '|' + creating + '|' + Array.from(openP).join() + '|' + Array.from(editP).join() + '|' + Array.from(openA).join() + '|' + tblOpen + tblVb + JSON.stringify(effort) + JSON.stringify(vmState);
+    const sig = JSON.stringify(s) + JSON.stringify(ig) + '|' + flash + '|' + creating + '|' + Array.from(openP).join() + '|' + Array.from(editP).join() + '|' + Array.from(openA).join() + '|' + tblOpen + tblVb + JSON.stringify(effort);
     if (!force && sig === lastSig) return;
     if (!force && panel.contains(document.activeElement)) return;
     lastSig = sig;
@@ -6492,13 +6484,6 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
       if (act === 'editc') return openHab({kind: 'edit', powerId: id, idx: i}, p.abilities[i]);
       if (act === 'delc') { p.abilities.splice(i, 1); flash = ''; save(s); return render(true); }
       if (act === 'mmadd') { const f = MM_MODS[Number((document.getElementById('pw-mmadd-' + id) || {}).value)]; if (!f) return; p.mm.mods.push({label: f[0], pct: f[1]}); flash = ''; save(s); return render(true); }
-      if (act === 'addv') {
-        const st = vm(id), ai = Number((document.getElementById('pw-addm-ab-' + id) || {}).value);
-        if (!st.key || !p.abilities[ai]) return;
-        const c = varCompute(st.key, st.vals);
-        p.abilities[ai].mods.push({name: c.label, type: 'pct', pct: c.pct, src: 'int'}); flash = ''; save(s);
-        return say('“' + c.label + '” (' + fmtPct(c.pct) + ') adicionado a ' + p.abilities[ai].name + ' (o valor pode ser editado na habilidade).');
-      }
       if (act === 'mmaddent') { if (p.mm.entries.length < 30) p.mm.entries.push(5); flash = ''; save(s); return render(true); }
       if (act === 'mmdelent') { p.mm.entries.splice(i, 1); p.abilities.forEach(a => { if (a.modular === i + 1) a.modular = 0; else if (a.modular > i + 1) a.modular--; }); flash = ''; save(s); return render(true); }
       if (act === 'mmdel') { p.mm.mods.splice(i, 1); flash = ''; save(s); return render(true); }
@@ -6541,13 +6526,6 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
       if (el.dataset.pwF === 'vb') { tblVb = clampInt(el.value, 1, 25); return render(true); }
       const s = state(), p = s.powers.find(x => x.id === el.dataset.pwId); if (!p) return;
       const k = el.dataset.pwF, v = el.value;
-      if (k === 'v_sel') { const st = vm(p.id); st.key = VARBY[v] ? v : ''; st.vals = varDefaults(st.key); return render(true); }
-      if (k === 'v_val') {
-        const st = vm(p.id), v0 = VARBY[st.key]; if (!v0) return;
-        const ct = v0.controls.find(c => c.id === el.dataset.pwK); if (!ct) return;
-        st.vals[ct.id] = ct.type === 'check' ? el.checked : (ct.type === 'number' ? num(v) : (isNaN(Number(v)) ? v : Number(v)));
-        return render(true);
-      }
       if (k.indexOf('mm_') === 0) {
         const m = p.mm;
         if (k === 'mm_on') m.on = el.checked;
@@ -6768,7 +6746,7 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     h += r.slots.map(sl => slotHtml(r, sl)).join('');
     h += '<div class="pw-actions" style="margin:4px 0">' + (r.rt.single ? '' : A('addslot', m.id, '', '＋ Slot') + (m.mm.entries.length > 1 ? A('delslot', m.id, '', '− Slot') : '')) + '</div>';
     h += '<div class="pw-meta"><b>Modificadores da reserva</b></div>' + (m.mm.mods.length ? m.mm.mods.map((f, i) => '<div class="pw-frow"><span>' + esc(f.label) + '</span><input class="md-f" type="number" data-md-f="mpct" data-md-id="' + esc(m.id) + '" data-md-i="' + i + '" value="' + f.pct + '">' + A('delmod', m.id, ' data-md-i="' + i + '"', '✕') + '</div>').join('') : '<div class="pw-meta">nenhum</div>')
-      + '<div class="pw-add md-act"><select id="md-addm-' + esc(m.id) + '">' + P.MM_MODS.map((x, i) => '<option value="' + i + '">' + esc(x[0].slice(0, 70)) + ' (' + fmt(x[1]) + '%)</option>').join('') + '</select>' + A('addmod', m.id, '', '＋') + '</div>';
+      + '<div class="pw-add md-act"><select id="md-addm-' + esc(m.id) + '">' + P.MM_MODS.map((x, i) => '<option value="' + i + '">' + esc(window._habVarKeyByLabel && window._habVarKeyByLabel(x[0]) ? x[0].replace(/\s*\(.*$/, '') + ' (variável)' : x[0] + ' (' + fmt(x[1]) + '%)') + '</option>').join('') + '</select>' + A('addmod', m.id, '', '＋') + '</div>';
     if (r.w.length) h += r.w.map(x => '<div class="pw-note" style="color:var(--gold)">⚠ ' + esc(x) + '</div>').join('');
     h += '<div style="margin-top:6px">' + A('del', m.id, '', 'Excluir esta habilidade modular', 'red') + '</div></div></div>';
     return h;
@@ -6809,7 +6787,15 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     if (a === 'del') { if (m.loads.length && !confirm('Isto apaga “' + m.name + '” e as habilidades dentro dos slots. Continuar?')) return; s.modules = s.modules.filter(x => x !== m); open.delete(id); flash = ''; return save(s); }
     if (a === 'addslot') { m.mm.entries.push(m.mm.entries[m.mm.entries.length - 1] || 10); flash = ''; return save(s); }
     if (a === 'delslot') { const n = m.mm.entries.length; m.mm.entries.pop(); m.loads = m.loads.filter(l => l.slot < n); flash = ''; return save(s); }
-    if (a === 'addmod') { const x = P.MM_MODS[Number((document.getElementById('md-addm-' + id) || {}).value)]; if (x) m.mm.mods.push({label: x[0], pct: x[1]}); flash = ''; return save(s); }
+    if (a === 'addmod') {
+      const x = P.MM_MODS[Number((document.getElementById('md-addm-' + id) || {}).value)]; if (!x) return;
+      const vk = window._habVarKeyByLabel && window._habVarKeyByLabel(x[0]);   // v0.14.8: modificadores variáveis da reserva abrem a calculadora
+      if (vk && typeof window._habVarPicker === 'function') {
+        window._habVarPicker(c => { const s2 = state(), m2 = s2.modules.find(q => q.id === id); if (!m2) return; m2.mm.mods.push({label: c.name, pct: c.pct}); flash = ''; save(s2); }, vk);
+        return;
+      }
+      m.mm.mods.push({label: x[0], pct: x[1]}); flash = ''; return save(s);
+    }
     if (a === 'delmod') { m.mm.mods.splice(i, 1); flash = ''; return save(s); }
     if (a === 'unload') { m.loads.splice(j, 1); flash = ''; return save(s); }
     if (a === 'toggleon') {
@@ -6865,6 +6851,46 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     {key: 'x-cdt', kind: 'a', name: 'Fogo Contínuo (CdT)', src: 'Módulo Básico, pág. 105', rule: 'Ataque Inato com cadência de tiro (CdT): 2 +40%; 3 +50%; 4–7 +70%; 8–15 +100%; 16–30 +150%; 31–70 +200%; 71–150 +250%; 151–300 +300%.',
       controls: [{id: 'n', type: 'number', label: 'CdT (cadência de tiro)', min: 2, max: 300, def: 3}],
       compute: v => { const n = Math.max(2, Math.floor(Number(v.n) || 2)); return {label: 'Fogo Contínuo, CdT ' + n, pct: CDT(n)}; }},
+    {key: 'x-acesso', kind: 'l', name: 'Acesso', src: 'Módulo Básico, pág. 110; Power-Ups 8, pág. 4–5',
+      rule: 'Limitação genérica para restrições que nenhuma outra limitação cobre. O valor é o que o Mestre considerar justo. Referências: se a habilidade só funciona numa situação que ocorre uma fração do tempo (ou numa fração da população), use a faixa de porcentagem. Se depende do ambiente, use a raridade: muito comum -5%, comum -10%, ocasional -20%, raro -40%, muito raro -80%. Exemplos do livro: só em forma alterada (invisível, insubstancial) -10%; só enquanto toca trombeta -20%.',
+      controls: [
+        {id: 'm', type: 'select', label: 'Como definir o valor', def: 'tempo', opts: [['Porcentagem do tempo ou da população em que funciona', 'tempo'], ['Raridade do ambiente', 'amb'], ['Valor livre', 'livre']]},
+        {id: 'p', type: 'select', label: 'Funciona em (usado em “Porcentagem”)', def: '-20', opts: [['94–100% do tempo  (-0%)', '0'], ['82–93%  (-5%)', '-5'], ['69–81%  (-10%)', '-10'], ['57–68%  (-15%)', '-15'], ['44–56%  (-20%)', '-20'], ['32–43%  (-25%)', '-25'], ['19–31%  (-30%)', '-30'], ['7–18%  (-35%)', '-35'], ['1–6%  (-40%)', '-40']]},
+        {id: 'e', type: 'select', label: 'Raridade do ambiente (usado em “Ambiente”)', def: '-20', opts: [['Muito comum  (-5%)', '-5'], ['Comum  (-10%)', '-10'], ['Ocasional  (-20%)', '-20'], ['Raro  (-40%)', '-40'], ['Muito raro  (-80%)', '-80']]},
+        {id: 'v', type: 'number', label: 'Valor livre em % (usado em “Valor livre”, de -80 a 0)', min: -80, max: 0, def: -10}],
+      compute: v => {
+        const n = Number;
+        if (v.m === 'amb') return {label: 'Acesso (ambiente: ' + ({'-5': 'muito comum', '-10': 'comum', '-20': 'ocasional', '-40': 'raro', '-80': 'muito raro'}[String(v.e)] || 'definido') + ')', pct: n(v.e) || 0};
+        if (v.m === 'livre') { const f = Math.max(-80, Math.min(0, Math.round(n(v.v) || 0))); return {label: 'Acesso (valor definido)', pct: f}; }
+        const faixa = {'0': '94–100%', '-5': '82–93%', '-10': '69–81%', '-15': '57–68%', '-20': '44–56%', '-25': '32–43%', '-30': '19–31%', '-35': '7–18%', '-40': '1–6%'}[String(v.p)] || '';
+        return {label: 'Acesso (funciona em ' + faixa + ' do tempo)', pct: n(v.p) || 0};
+      }},
+    {key: 'x-acomp', kind: 'a', name: 'Acompanhamento', src: 'Módulo Básico, pág. 105; Power-Ups 4, pág. 14',
+      rule: 'O ataque de acompanhamento só age se o ataque portador penetrar a RD. Se o portador é uma arma natural (Garras, Dentes), vale +0%. Se é um portador passivo (Espinhos), vale -50% (limitação). Se o portador é um Ataque Inato, o valor é a SOMA dos modificadores do portador, entre estes: Sempre Ativa, Aura, Cone, À Deriva, Emanação, Apenas em Emergências, Recuo Adicional, Guiado, Teleguiado, Alcance Ampliado, Jato, Uso Limitado, Imprecação, Corpo a Corpo, Requer Preparo, Fogo Contínuo, Gasto Adicional de Tempo, Requer Recarga, Apenas Inconsciente, Incontrolável e Inconstante. Sem nenhum deles, vale +0%. O ataque de acompanhamento em si não pode ter esses modificadores. “Acompanhamento, Universal” (+50%) é outro modificador, fixo.',
+      controls: [
+        {id: 't', type: 'select', label: 'Ataque portador', def: 'inato', opts: [['Ataque Inato (soma dos modificadores do portador)', 'inato'], ['Arma natural, como Garras ou Dentes  (+0%)', 'natural'], ['Portador passivo, como Espinhos  (-50%)', 'passivo']]},
+        {id: 's', type: 'number', label: 'Soma dos modificadores do portador, em % (só para Ataque Inato)', min: -80, max: 800, def: 0}],
+      compute: v => {
+        if (v.t === 'natural') return {label: 'Acompanhamento (arma natural)', pct: 0};
+        if (v.t === 'passivo') return {label: 'Acompanhamento (portador passivo)', pct: -50};
+        const s = Math.max(-80, Math.min(800, Math.round(Number(v.s) || 0)));
+        return {label: 'Acompanhamento (portador: Ataque Inato)', pct: s};
+      }},
+    {key: 'x-m-fadiga', mmOnly: true, mmLabel: 'Custa Fadiga', kind: 'l', name: 'Custa Fadiga', src: 'Poderes 58; Módulo Básico, pág. 111',
+      rule: 'A reserva gasta PF cada vez que é usada: -5% por PF por uso. Se o gasto também é necessário para manter a habilidade ativada, vale -10% por PF.',
+      controls: [{id: 'n', type: 'number', label: 'PF por uso', min: 1, max: 20, def: 1}, {id: 'k', type: 'select', label: 'Cobrança', def: '5', opts: [['Só para usar  (-5% por PF)', '5'], ['Também para manter ativada  (-10% por PF)', '10']]}],
+      compute: v => { const n = Math.max(1, Math.min(20, Math.round(Number(v.n) || 1))), k = Number(v.k) === 10 ? 10 : 5; return {label: 'Custa Fadiga (' + n + ' PF' + (k === 10 ? ', também para manter' : ' por uso') + ')', pct: -k * n}; }},
+    {key: 'x-m-tempo', mmOnly: true, mmLabel: 'Gasto Adicional de Tempo', kind: 'l', name: 'Gasto Adicional de Tempo', src: 'Módulo Básico, pág. 112',
+      rule: '−10% por nível. Só para habilidades com ativação demorada o bastante para ser medida, mas úteis em emergências, a critério do Mestre. Preparar ou Concentrar: o tempo dobra a cada nível. Ataques: 1 segundo de Preparar no primeiro nível, dobrando a cada nível seguinte, antes da manobra Ataque.',
+      controls: [{id: 'n', type: 'number', label: 'Níveis', min: 1, max: 10, def: 1}],
+      compute: v => { const n = Math.max(1, Math.min(10, Math.round(Number(v.n) || 1))); return {label: 'Gasto Adicional de Tempo (nível ' + n + ')', pct: -10 * n}; }},
+    {key:'x-m-teste', mmOnly:true, mmLabel:'Exige Teste de', kind:'l', name:'Requer Teste', src:'Power-Ups 8',
+      rule:'DX, IQ e HT: −10%. Vontade e Percepção: −5%. Perícia Fácil: −5%. Disputa Rápida: −10% adicional; se só substituir um teste já exigido, vale −10% no total. Não combine a disputa com Glamour, Resistível ou resistência já prevista.',
+      controls:[{id:'a',type:'select',label:'Atributo-base',def:'IQ',opts:['DX','IQ','HT','Vontade','Percepção'].map(a=>[a,a])}, {id:'skill',type:'text',label:'Nome da perícia (deixe vazio para usar o atributo)',def:''}, {id:'easy',type:'check',label:'A perícia é Fácil',def:false}, {id:'mode',type:'select',label:'Tipo de teste',def:'solo',opts:[['Teste simples','solo'],['Disputa Rápida','quick'],['Converter teste já exigido em Disputa Rápida','convert']]}, {id:'against',type:'select',label:'Atributo do alvo na disputa',def:'Vontade',opts:['DX','IQ','HT','Vontade','Percepção'].map(a=>[a,a])}],
+      compute:v=>{const skill=String(v.skill||'').trim(), base=(skill&&v.easy)||['Vontade','Percepção'].includes(v.a)?-5:-10; return {label:'Requer Teste de '+(skill||v.a)+(v.mode==='solo'?'':' vs. '+v.against), pct:v.mode==='convert'?-10:base-(v.mode==='quick'?10:0)};}},
+    {key: 'x-cone', kind: 'a', name: 'Cone', src: 'Módulo Básico, pág. 104', rule: 'O ataque se espalha em cone. Custa +50%, mais +10% para cada metro da largura máxima do cone. A largura máxima é definida junto com a distância máxima do ataque.',
+      controls: [{id: 'w', type: 'number', label: 'Largura máxima do cone (metros)', min: 1, max: 1000, def: 1}],
+      compute: v => { const w = Math.max(1, Math.min(1000, Math.round(Number(v.w) || 1))); return {label: 'Cone, ' + w + (w === 1 ? ' metro' : ' metros'), pct: 50 + 10 * w}; }},
     {key: 'x-area', kind: 'a', name: 'Efeito de Área', src: 'Módulo Básico, pág. 105', rule: 'Afeta uma área ao redor do alvo: +50% para 2 m de raio, e +50% a cada vez que o raio dobra.',
       controls: [{id: 'r', type: 'select', label: 'Raio', def: '1', opts: [['2 metros  +50%', '1'], ['4 metros  +100%', '2'], ['8 metros  +150%', '3'], ['16 metros  +200%', '4'], ['32 metros  +250%', '5'], ['64 metros  +300%', '6'], ['128 metros  +350%', '7']]}],
       compute: v => { const k = Math.max(1, Math.floor(Number(v.r) || 1)); return {label: 'Efeito de Área, ' + 2 * Math.pow(2, k - 1) + ' metros', pct: 50 * k}; }}
@@ -6878,8 +6904,8 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     glamour: n => n && !/camale|pele el|invisib|metamorf|sil[eê]ncio/i.test(n) ? 'Pela regra, Glamour vale só para Camaleão, Pele Elástica, Invisibilidade, Metamorfose (com Cosmética), Silêncio e similares.' : ''
   };
   const baseName = () => ((document.getElementById('hab-base-name') || {}).value || (document.getElementById('hab-base-name-manual') || {}).value || '').trim();
-  function openPicker(cb) {   // v0.0.309: cb opcional — o editor de HAB composta usa o mesmo seletor
-    let key = V[0].key, vals = {};
+  function openPicker(cb, startKey) {   // v0.0.309: cb opcional — o editor de HAB composta usa o mesmo seletor; startKey (0.14.4): abre já no modificador escolhido na lista
+    let key = (startKey && V.some(x => x.key === startKey)) ? startKey : V[0].key, vals = {};
     const defs = k => { const r = {}; V.find(x => x.key === k).controls.forEach(c => { r[c.id] = c.def; }); return r; };
     vals = defs(key);
     const o = document.createElement('div'); o.id = 'hvar-ov';
@@ -6891,18 +6917,19 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     };
     const drawBody = () => {
       const v = V.find(x => x.key === key), c = computeVar(key, vals), warn = CHECK[key] ? CHECK[key](baseName()) : '';
-      const opt = k => V.filter(x => x.kind === k).map(x => '<option value="' + x.key + '"' + (x.key === key ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
+      const opt = k => V.filter(x => x.kind === k && !x.mmOnly).map(x => '<option value="' + x.key + '"' + (x.key === key ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
       const ctl = v.controls.map(ct => {
         const at = ' data-hv="' + ct.id + '"';
         if (ct.type === 'select') return '<label style="display:block;font-size:.66rem;color:var(--grey);margin-top:6px">' + esc(ct.label) + '<select' + at + ' style="width:100%;margin-top:2px">' + ct.opts.map(x => '<option value="' + esc(x[1]) + '"' + (String(vals[ct.id]) === String(x[1]) ? ' selected' : '') + '>' + esc(x[0]) + '</option>').join('') + '</select></label>';
+        if (ct.type === 'text') return '<label style="display:block">' + esc(ct.label) + '<input type="text"' + at + ' value="' + esc(vals[ct.id]) + '" style="width:100%;box-sizing:border-box"></label>';
         if (ct.type === 'check') return '<label style="display:flex;gap:6px;align-items:center;font-size:.7rem;margin-top:6px"><input type="checkbox"' + at + (vals[ct.id] ? ' checked' : '') + '> ' + esc(ct.label) + '</label>';
         return '<label style="display:block;font-size:.66rem;color:var(--grey);margin-top:6px">' + esc(ct.label) + '<input type="number" min="' + ct.min + '" max="' + ct.max + '" value="' + esc(vals[ct.id]) + '"' + at + ' style="width:100%;box-sizing:border-box;margin-top:2px"></label>';
       }).join('');
       o.innerHTML = '<div style="background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:12px;width:100%;max-width:420px;max-height:88vh;overflow:auto">'
         + '<div style="font-weight:bold;color:var(--gold);margin-bottom:6px">Modificador de custo variável</div>'
-        + '<select id="hvar-key" style="width:100%"><optgroup label="Ampliações">' + opt('a') + '</optgroup><optgroup label="Limitações">' + opt('l') + '</optgroup></select>'
+        + (v.mmOnly ? '<div style="font-size:.8rem;font-weight:bold">' + esc(v.name) + '</div>' : '<select id="hvar-key" style="width:100%"><optgroup label="Ampliações">' + opt('a') + '</optgroup><optgroup label="Limitações">' + opt('l') + '</optgroup></select>')
         + ctl
-        + '<div style="margin-top:8px;padding:7px 9px;border:1px solid var(--gold);border-radius:6px;font-size:.78rem">Resultado: <b>' + esc(c.label) + ' ' + fmt(c.pct) + '</b></div>'
+        + '<div style="margin-top:8px;padding:7px 9px;border:1px solid var(--gold);border-radius:6px;font-size:.78rem">Resultado: <b id="hvar-result">' + esc(c.label) + ' ' + fmt(c.pct) + '</b></div>'
         + (warn ? '<div style="margin-top:6px;font-size:.68rem;color:var(--gold)">⚠ ' + esc(warn) + '</div>' : '')
         + '<div style="margin-top:6px;font-size:.64rem;color:var(--grey);line-height:1.45">' + esc(v.rule) + ' <i>(' + esc(v.src) + ')</i></div>'
         + '<div style="display:flex;gap:6px;margin-top:10px"><button type="button" class="mbtn full" id="hvar-ok" style="flex:1">＋ Adicionar à HAB</button><button type="button" class="mbtn" id="hvar-cancel">Cancelar</button></div></div>';
@@ -6910,7 +6937,7 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     o.addEventListener('change', e => {
       const t = e.target; if (!t) return;
       if (t.id === 'hvar-key') { key = t.value; vals = defs(key); return draw(); }
-      if (t.dataset && t.dataset.hv) { vals[t.dataset.hv] = t.type === 'checkbox' ? t.checked : t.value; draw(); }
+      if (t.dataset && t.dataset.hv) { vals[t.dataset.hv] = t.type === 'checkbox' ? t.checked : t.value; if (t.type !== 'text') draw(); else { const result = o.querySelector('#hvar-result'); if (result) { const c = computeVar(key, vals); result.textContent = c.label + ' ' + fmt(c.pct); } } }
     });
     o.addEventListener('click', e => {
       if (e.target === o || e.target.closest('#hvar-cancel')) return o.remove();
@@ -6924,6 +6951,24 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
     b.parentElement.style.flexWrap = 'wrap'; b.parentElement.appendChild(nb);
   }
   window._habVarPicker = openPicker;
+  // v0.14.4 — lista única: os modificadores de custo variável saem da lista comum como UMA linha cada ("variável") e abrem a calculadora.
+  const VAR_LIST = {afeta: 1, temporal: 1, ambiental: 1, custapv: 1, dificil: 1, especifico: 1, glamour: 1, 'x-area': 1, 'x-cone': 1, 'x-acesso': 1, 'x-acomp': 1};
+  const nkey = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+  const varOf = name => { const k = nkey(name); return V.find(v => VAR_LIST[v.key] && nkey(v.name) === k) || null; };
+  window._habVarKeyByLabel = label => { const l = nkey(label); const v = V.find(x => x.mmOnly && l.indexOf(nkey(x.mmLabel)) === 0); return v ? v.key : null; };
+  window._habVarName = key => { const v = V.find(x => x.key === key); return v ? v.name : ''; };
+  window._habVarKeyFor = name => { const v = varOf(name); return v ? v.key : null; };
+  window._habVarCollapse = arr => {
+    const seen = new Set(), out = [];
+    (arr || []).forEach(t => {
+      const v = t && varOf(t[0]);
+      if (!v) { out.push(t); return; }
+      if (seen.has(v.key)) return;
+      seen.add(v.key);
+      out.push([v.name, 0, t[2] || '', false, false, 'Custo variável: a calculadora aplica a regra do livro.', null, null]);
+    });
+    return out;
+  };
   document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#hab-var-btn')) { e.preventDefault(); openPicker(); } }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inject, {once: true}); else inject();
   setTimeout(inject, 300);
@@ -6942,9 +6987,40 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
   const IRR = [['Bêbado', 20], ['Dor Moderada', 20], ['Dor Severa', 40], ['Dor Terrível', 60], ['Embriagado', 10], ['Euforia', 30], ['Nauseado', 30], ['Tosse', 20]];
   const TYPES = [['card', 'Ataque Cardíaco'], ['coma', 'Coma'], ['incap', 'Incapacitação (Inconsciência, Paralisia, Sono…)'], ['irrit', 'Irritante (Dor, Nauseado, Tosse…)'], ['attr', 'Penalidade em Atributo'], ['desv', 'Desvantagem temporária'], ['vanul', 'Vantagem Anulada'], ['vant', 'Vantagem'], ['cumul', 'Cumulativo'], ['atord', 'Atordoamento']];
   const NEED = ['attr', 'desv', 'vanul', 'vant'];
-  function habCost(h) {   // custo da mini-HAB (vantagem/desvantagem concedida pela Atribulação)
-    const B = num(h.base) + num(h.ppl) * Math.max(1, num(h.lvl) || 1), mods = (h.mods || []).map(m => ({name: m.n, type: 'pct', pct: num(m.p)}));
-    try { return calcModifierCost({base: B, mods, singleUse: false, costInPoints: false}); } catch (_) { return Math.ceil(B * (100 + mods.reduce((s, m) => s + m.pct, 0)) / 100); }
+  function modelCost(h) {
+    if (!h.form) return 0;
+    const delta = Math.max(0, num(h.modelPts) - num(h.originalPts));
+    return Math.ceil(delta * (h.form === 'fa' ? .9 : 1));
+  }
+  function habCost(h) {
+    const base = h.form ? (h.form === 'fa' ? 15 : 100) : num(h.base) + num(h.ppl) * Math.max(1, num(h.lvl) || 1);
+    const mods = (h.mods || []).map(m => ({name: m.n, type: 'pct', pct: num(m.p)}));
+    return calcModifierCost({base, mods, singleUse: false, costInPoints: false}) + modelCost(h);
+  }
+  function pickLibrary(effect, redraw, model) {
+    const lib = window.GCS_LIB || {};
+    const rows = model ? [
+      ...(window._packages || []).map(p => [p.name, Number(p.cost), 'Ficha']),
+      ...['races','meta','templates'].flatMap(k => (lib[k] || []).map(p => [p.n || p.name, Number(p.p ?? p.cost ?? NaN), 'Biblioteca']))
+    ] : (lib.adq || []).map(p => [p.n, Number(p.p ?? NaN), 'Biblioteca', Number(p.ppl) || 0]).filter(p => p[1] >= 0 && p[3] >= 0);
+    const overlay = document.createElement('div');
+    overlay.style.cssText = 'position:fixed;inset:0;z-index:200000;display:grid;place-items:center;padding:12px;background:#0009';
+    overlay.innerHTML = '<div role="dialog" aria-label="Biblioteca" style="background:var(--card);color:var(--text);padding:12px;border-radius:8px;width:min(100%,440px);box-sizing:border-box"><input class="modal-input" aria-label="Buscar" placeholder="Buscar na biblioteca…"><button type="button" class="mbtn">Fechar</button><div style="max-height:65vh;overflow:auto"></div></div>';
+    const input = overlay.querySelector('input'), list = overlay.querySelector('div > div > div');
+    const key = s => String(s).normalize('NFD').replace(/\p{Mn}/gu,'').toLowerCase();
+    function draw() {
+      const matches = rows.filter(r => r[0] && Number.isFinite(r[1]) && key(r[0]).includes(key(input.value))).slice(0,100);
+      list.replaceChildren();
+      for (const [name, cost, source, ppl] of matches) {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'mbtn full';
+        b.style.whiteSpace = 'normal'; b.textContent = name + ' — ' + cost + ' pts' + (ppl ? ' + ' + ppl + ' pts por nível' : '') + ' · ' + source;
+        b.onclick = () => { if (model) Object.assign(effect.hab,{modelName:name,modelPts:cost}); else effect.hab = {name,base:cost,ppl,lvl:1,mods:[]}; overlay.remove(); redraw(); };
+        list.appendChild(b);
+      }
+      if (!matches.length) list.textContent = 'Nenhum resultado com custo disponível.';
+    }
+    input.oninput = draw; overlay.querySelector('button').onclick = () => overlay.remove();
+    document.body.appendChild(overlay); draw();
   }
   function effect(e) {   // -> {name, pct}
     const sec = e.role === 's', f = x => (sec ? Math.round(x / 5) : x), suf = sec ? ' (secundário)' : '';
@@ -6956,7 +7032,7 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
       return {name: 'Penalidade em Atributo, ' + (a.map(x => x[0] + ' −' + num(x[1])).join(', ') || '—') + suf, pct: f(a.reduce((t, x) => t + num(x[1]) * x[2], 0))};
     }
     const label = {desv: 'Desvantagem', vanul: 'Vantagem Anulada', vant: 'Vantagem'}[e.t], per = e.t === 'vant' ? 10 : 1;
-    const pts = e.hab ? Math.abs(habCost(e.hab)) : num(e.pts), nm = e.hab ? e.hab.name : e.nm;
+    const pts = e.hab ? Math.abs(habCost(e.hab)) : num(e.pts), nm = e.hab ? (e.hab.name + (e.hab.form && e.hab.modelName ? ' (' + e.hab.modelName + ')' : '')) : e.nm;   /* v0.14.21: o nome do modelo entra no modificador */
     return {name: label + (nm ? ', ' + nm : '') + suf, pct: f(pts * per)};
   }
   function pickHab(ef, redraw) {
@@ -7006,10 +7082,18 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
               const h = e.hab, hc = habCost(h);
               p = '<div style="border:1px dashed var(--gold);border-radius:6px;padding:6px"><div style="font-size:.64rem;color:var(--grey);margin-bottom:3px">HAB dentro da Atribulação (' + ({desv: 'desvantagem', vanul: 'vantagem anulada', vant: 'vantagem concedida'}[e.t]) + ')</div>'
                 + '<input placeholder="nome (ex.: Encolhimento 6)" data-f="hn" data-i="' + i + '" value="' + esc(h.name) + '" style="' + IN + 'width:100%;box-sizing:border-box">'
-                + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:.62rem"><label>base <input type="number" data-f="hb" data-i="' + i + '" value="' + num(h.base) + '" style="' + IN + 'width:54px"></label><label>pts/nível <input type="number" data-f="hp" data-i="' + i + '" value="' + num(h.ppl) + '" style="' + IN + 'width:54px"></label><label>nível <input type="number" min="1" data-f="hl" data-i="' + i + '" value="' + Math.max(1, num(h.lvl) || 1) + '" style="' + IN + 'width:46px"></label></div>'
+                + '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:4px;font-size:.62rem"><label>base <input type="number" ' + (h.form ? 'readonly' : '') + ' data-f="hb" data-i="' + i + '" value="' + num(h.base) + '" style="' + IN + 'width:54px"></label><label ' + (h.form ? 'hidden' : '') + '>pts/nível <input type="number" data-f="hp" data-i="' + i + '" value="' + num(h.ppl) + '" style="' + IN + 'width:54px"></label><label ' + (h.form ? 'hidden' : '') + '>nível <input type="number" min="1" data-f="hl" data-i="' + i + '" value="' + Math.max(1, num(h.lvl) || 1) + '" style="' + IN + 'width:46px"></label></div>'
                 + (h.mods || []).map((m, j) => '<div style="display:flex;gap:5px;align-items:center;margin-top:4px"><input placeholder="modificador" data-f="hmn" data-i="' + i + '" data-j="' + j + '" value="' + esc(m.n) + '" style="' + IN + 'flex:1;min-width:0"><input type="number" data-f="hmp" data-i="' + i + '" data-j="' + j + '" value="' + num(m.p) + '" style="' + IN + 'width:56px">%<button type="button" class="mbtn" data-a="hab-mod-del" data-i="' + i + '" data-j="' + j + '">✕</button></div>').join('')
                 + '<div style="display:flex;gap:5px;flex-wrap:wrap;margin-top:5px"><button type="button" class="mbtn" data-a="hab-mod-add" data-i="' + i + '">＋ Modificador</button><button type="button" class="mbtn" data-a="hab-pick" data-i="' + i + '">📚 Trocar pela lista</button><button type="button" class="mbtn" data-a="hab-off" data-i="' + i + '">Valor manual</button></div>'
                 + '<div style="font-size:.7rem;margin-top:5px">Custo da HAB: <b style="color:var(--gold)">' + hc + ' pts</b> → ' + (e.t === 'vant' ? '+10% por ponto' : '+1% por ponto') + '</div></div>';
+            }
+          }
+          if (e.t === 'vant') {
+            const button = (action, label) => '<button type="button" class="mbtn" data-a="hab-' + action + '" data-i="' + i + '">' + label + '</button>';
+            p += '<div style="display:flex;flex-wrap:wrap;gap:4px;margin-top:5px">' + button('library','Buscar vantagem') + button('fa','Forma Alternativa') + button('mo','Morfose') + '</div>';
+            if (e.hab?.form) {
+              const field = (k,label,type,val) => '<label style="display:block">' + label + '<input class="modal-input" type="' + type + '" data-f="' + k + '" data-i="' + i + '" value="' + esc(val ?? '') + '"></label>';
+              p += field('modelName','Nome do modelo','text',e.hab.modelName) + field('modelPts','Custo do modelo em pontos','number',e.hab.modelPts) + field('originalPts','Custo da forma original em pontos','number',e.hab.originalPts) + button('model','Buscar modelo na ficha ou biblioteca') + '<div>Parcela do modelo: ' + modelCost(e.hab) + ' pts. Modificadores só incidem na base.</div>';
             }
           }
           const ef = effect(e), lab = (TYPES.find(x => x[0] === e.t) || ['', e.t])[1];
@@ -7032,7 +7116,8 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
       if (f === 'n') S.n = Math.max(1, Math.floor(num(t.value)) || 1); else if (f === 'test') S.test = t.value;
       else if (ef) {
         const j = Number(t.dataset.j);
-        if (f === 'nm') ef.nm = t.value; else if (f === 'role') ef.role = t.value; else if (f === 'i') ef.i = Number(t.value);
+        if (ef.hab?.form && ['modelName','modelPts','originalPts'].includes(f)) ef.hab[f] = f === 'modelName' ? t.value : num(t.value);
+        else if (f === 'nm') ef.nm = t.value; else if (f === 'role') ef.role = t.value; else if (f === 'i') ef.i = Number(t.value);
         else if (f === 'hn' && ef.hab) ef.hab.name = t.value; else if (f === 'hb' && ef.hab) ef.hab.base = num(t.value); else if (f === 'hp' && ef.hab) ef.hab.ppl = num(t.value); else if (f === 'hl' && ef.hab) ef.hab.lvl = Math.max(1, Math.floor(num(t.value)) || 1);
         else if (f === 'hmn' && ef.hab && ef.hab.mods[j]) ef.hab.mods[j].n = t.value; else if (f === 'hmp' && ef.hab && ef.hab.mods[j]) ef.hab.mods[j].p = num(t.value);
         else ef[f] = num(t.value);
@@ -7047,6 +7132,8 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
       if (a === 'del') { S.effs.splice(Number(b.dataset.i), 1); return draw(); }
       if (a.indexOf('hab-') === 0) {
         const ef = S.effs[Number(b.dataset.i)], j = Number(b.dataset.j); if (!ef) return;
+        if (a === 'hab-library' || a === 'hab-model') return pickLibrary(ef, draw, a === 'hab-model');
+        if (a === 'hab-fa' || a === 'hab-mo') { const form = a.slice(4); ef.hab = {form, name: form === 'fa' ? 'Forma Alternativa' : 'Morfose', base: form === 'fa' ? 15 : 100, ppl:0, lvl:1, mods:ef.hab?.mods || [], ...(ef.hab?.form ? {modelName:ef.hab.modelName, modelPts:ef.hab.modelPts, originalPts:ef.hab.originalPts} : {})}; return draw(); }
         if (a === 'hab-new') ef.hab = {name: ef.nm || '', base: num(ef.pts), ppl: 0, lvl: 1, mods: []};
         else if (a === 'hab-off') { ef.nm = ef.hab ? ef.hab.name : ef.nm; ef.pts = ef.hab ? Math.abs(habCost(ef.hab)) : ef.pts; delete ef.hab; }
         else if (a === 'hab-mod-add' && ef.hab) ef.hab.mods.push({n: '', p: 0});
@@ -8562,7 +8649,7 @@ html[data-theme="windows95"]{--fg-fa-color:#005100}
 
 
 <div id="toolbar">
-    <div id="toolbar-brand" aria-label="Nome e versão do programa">Singular-v2 <span class="tb-version">v0.14.2</span></div>
+    <div id="toolbar-brand" aria-label="Nome e versão do programa">Singular-v2 <span class="tb-version">v0.14.21</span></div>
     <div id="config-bar">
         <button class="tb-btn" id="btn-undo" onclick="histUndo()" title="Desfazer" aria-label="Desfazer" style="opacity: 0.35;" disabled="">↩<span id="undo-count" class="tb-count">0</span></button>
         <button class="tb-btn" id="btn-redo" onclick="histRedo()" title="Refazer" aria-label="Refazer" disabled="" style="opacity: 0.35;">↪<span id="redo-count" class="tb-count">0</span></button>
@@ -8963,14 +9050,7 @@ html[data-theme="windows95"]{--fg-fa-color:#005100}
                         </button>
                     <button type="button" id="hab-var-btn" style="background:var(--input-bg);border:1px solid var(--border);color:var(--gold);border-radius:5px;font-size:0.62rem;padding:3px 8px;cursor:pointer;">＋ variável</button><button type="button" id="hab-atrib-btn" style="background:var(--input-bg);border:1px solid var(--border);color:var(--gold);border-radius:5px;font-size:0.62rem;padding:3px 8px;cursor:pointer;">＋ Atribulação</button><button type="button" id="hab-inato-btn" style="background:var(--input-bg);border:1px solid var(--border);color:var(--gold);border-radius:5px;font-size:0.62rem;padding:3px 8px;cursor:pointer;">＋ Ataque Inato</button><button type="button" id="hab-comp-btn" style="background:var(--input-bg);border:1px solid var(--border);color:var(--gold);border-radius:5px;font-size:0.62rem;padding:3px 8px;cursor:pointer;">＋ Composta</button></div>
                 </div>
-                <div id="hab-mod-list" style="display:flex;flex-direction:column;gap:5px;min-height:20px;"><div style="display: flex; gap: 4px; align-items: center;">
-            <input class="modal-input" placeholder="Nome" style="flex:1;font-size:0.65rem;" value="Alcance Curto" onfocus="sel(this)" oninput="event.stopPropagation();habRecalc()">
-            <span style="display:flex;align-items:center;gap:0;flex-shrink:0;">
-                <button onclick="habToggleSign(this)" data-sign="-" style="background:none;border:1px solid var(--border);border-radius:3px 0 0 3px;color:var(--neg);cursor:pointer;padding:2px 4px;font-size:0.7rem;line-height:1;" title="Alternar sinal">−</button>
-                <input class="modal-input" type="number" min="0" placeholder="%" style="width:48px;text-align:center;font-size:0.65rem;border-radius:0 3px 3px 0;border-left:none;" value="10" onfocus="sel(this)" oninput="event.stopPropagation();habRecalc()">
-                <span style="font-size:0.6rem;color:var(--grey);margin-left:2px;">%</span>
-            </span>
-            <button onclick="this.closest('div').remove();habRecalc()" style="background:none;border:none;color:var(--neg);cursor:pointer;font-size:0.9rem;padding:0 3px;line-height:1;">✕</button></div></div>
+                <div id="hab-mod-list" style="display:flex;flex-direction:column;gap:5px;min-height:20px;"></div>
             </div>
 
             
@@ -19303,7 +19383,20 @@ function _gcsExtractTrait(r) {
     // Ataque Inato) — já vêm prontas (calc.damage etc.) no arquivo .gcs importado.
     const weapons = r.weapons || [];
     const fallback = ppl ? basePts + ppl * levels : basePts;
-    const finalPoints = (calc.points != null) ? calc.points : fallback;
+    let finalPoints = (calc.points != null) ? calc.points : fallback;
+    // v0.14.21 — arquivos de versões antigas (sem "calc") com níveis E modificadores: o total é recalculado pelo motor de custo
+    // (antes ficava só base + pontos por nível, ignorando os modificadores). Sem níveis, base_points já era o total final.
+    if (calc.points == null && ppl && modifiers.length && typeof calcModifierCost === 'function') {
+        try {
+            const mods = modifiers.map(m => m.costType === 'points' ? { name: m.name, type: 'add', value: Number(m.totalCost) || 0, pct: 0 }
+                : m.costType === 'multiplier' ? { name: m.name, type: 'mult', mode: 'mult', factor: Number(m.totalCost) || 1, pct: 0 }
+                : { name: m.name, type: 'pct', pct: Number(m.pct) || 0 });
+            let c = calcModifierCost({ base: fallback, mods });
+            if (fallback > 0 && c < 1) c = 1;
+            if (fallback < 0 && c > -1) c = -1;
+            if (Number.isFinite(c)) finalPoints = c;
+        } catch (_) {}
+    }
     return { n: r.name, p: finalPoints, basePts, ppl, levels, cr, modifiers, features, weapons, poderTradicao: _poderParseNotes(r.notes).tradicao };
 }
 // Detecta se um traço importado de .gcs é um Idioma ou uma Familiaridade Cultural, pra
@@ -21210,6 +21303,7 @@ function _gcsNativeTrait(row, kind) {
     // o valor exibido já é o final — então não se despeja base_points, mantendo a ida-e-volta estável.
     const isHabFlat = (row.dataset.hab === '1' && !hasPpl);
     if (!isHabFlat && baseSrc != null) out.base_points = _gcsSafeNum(baseSrc, pts);
+    if (isHabFlat && habModsList.length && baseSrc != null && baseSrc !== '') { out.base_points = _gcsSafeNum(baseSrc, pts); out._baseExplicit = true; }   // v0.14.21: com modificadores, o GCS recalcula a partir do custo base original
     if (pplRaw != null) out.points_per_level = _gcsSafeNum(pplRaw, 0);
     if (lvl !== '' && lvl != null) out.levels = String(_gcsSafeNum(lvl, 1));
     if (kind === 'disadvantage') out.categories = ['Desvantagem'];
@@ -21406,10 +21500,11 @@ function _gcsModTrait(n) {
     } else {
         // Sem pontos por nível: o total da ficha vira o custo base (descontando modificadores em pontos), porque o GCS recalcula tudo.
         const modPts = mods.filter(m => m.cost_type === 'points' && !m.disabled).reduce((s, m) => s + _gcsNum(m.cost), 0);
-        const base = (n.base_points != null && !mods.length) ? _gcsNum(n.base_points) : _gcsNum(pts - modPts);
+        const base = (n.base_points != null && (!mods.length || n._baseExplicit)) ? _gcsNum(n.base_points) : _gcsNum(pts - modPts);
         if (base !== 0) o.base_points = base;
     }
     if (Array.isArray(n.features) && n.features.length) o.features = n.features;
+    o.calc = { points: pts };   // v0.14.21: total já calculado pela ficha; o GCS recalcula, mas a importação do próprio app lê daqui
     return o;
 }
 function _gcsModSkill(n) {
@@ -22941,10 +23036,33 @@ function _eqpModAddCustom(btn) {
     _eqpModRecalc(panel);
     panel.querySelector('.eqp-mod-list > div:last-child input')?.focus();
 }
+function _eqpModMerge(list) {   // v0.14.8: cada modificador aparece uma vez; a forma "+N FC" e a forma "xN" viram uma linha só
+    const isMult = c => /^\s*[x×]/i.test(c || ''), isFc = c => /FC\s*$/i.test(c || '');
+    const groups = new Map(), out = [];
+    (list || []).forEach(it => {
+        const kind = isMult(it.cost) ? 'mult' : isFc(it.cost) ? 'fc' : '';
+        if (!kind) { out.push(it); return; }
+        const key = [String(it.n).replace(/\s+FC$/i, ''), it.ref, it.note, it.weight, it.weight_type].join('|');
+        if (!groups.has(key)) groups.set(key, {fc: [], mult: [], slot: []});
+        const g = groups.get(key); g[kind].push(it);
+        out.push({__g: key, __k: kind, __it: it});
+    });
+    const used = new Map(), res = [];
+    out.forEach(o => {
+        if (!o.__g) { res.push(o); return; }
+        const g = groups.get(o.__g), n = used.get(o.__g + o.__k) || 0; used.set(o.__g + o.__k, n + 1);
+        const fc = g.fc[n], mult = g.mult[n];
+        if (o.__k === 'mult' && fc) return;            // já saiu junto com a forma FC
+        if (o.__k === 'fc' && mult) { res.push(Object.assign({}, fc, {n: String(fc.n).replace(/\s+FC$/i, ''), costMult: mult.cost})); return; }
+        res.push(Object.assign({}, o.__it, {n: String(o.__it.n).replace(/\s+FC$/i, '')}));
+    });
+    const seen = new Set();
+    return res.filter(it => { const k = [it.n, it.ref, it.note, it.cost, it.costMult, it.weight, it.weight_type].join('|'); if (seen.has(k)) return false; seen.add(k); return true; });
+}
 function _eqpModOpenLibPicker(btn) {
     document.querySelectorAll('.eqp-mod-lib-picker').forEach(p => p.remove());
     const panel = btn.closest('.eqp-mod-panel');
-    const items = _qEqpMods();
+    const items = _eqpModMerge(_qEqpMods());
     const box = document.createElement('div');
     box.className = 'eqp-mod-lib-picker';
     box.style.cssText = 'position:fixed;z-index:600;background:var(--card);border:1px solid var(--gold);border-radius:8px;padding:8px;width:280px;max-width:92vw;max-height:60vh;overflow-y:auto;box-shadow:0 4px 16px rgba(0,0,0,0.5);';
@@ -22972,7 +23090,7 @@ function _eqpModLibRender(box, items) {
     if (!items.length) { results.innerHTML = '<div style="font-size:0.58rem;color:var(--grey);padding:4px 0;">Nada encontrado</div>'; return; }
     results.innerHTML = items.slice(0, 300).map((it, i) => `
         <div style="padding:3px 2px;border-bottom:1px dashed var(--border);cursor:pointer;font-size:0.6rem;" onclick="event.stopPropagation();_eqpModLibPick(this,${i})">
-            <div>${escHtml(it.n)} <span style="color:var(--gold);">${escHtml(it.cost || '')}</span></div>
+            <div>${escHtml(it.n)} <span style="color:var(--gold);">${escHtml(it.cost || '')}${it.costMult ? ' <span style="opacity:.7;">(' + escHtml(it.costMult) + ')</span>' : ''}</span></div>
             ${it.note ? `<div style="font-size:0.55rem;color:var(--grey);">${escHtml(it.note)}</div>` : ''}
         </div>`).join('');
     results._items = items;
@@ -22981,7 +23099,7 @@ function _eqpModLibPick(el, i) {
     const box = el.closest('.eqp-mod-lib-picker');
     const it = box.querySelector('.eqp-mod-lib-results')._items[i];
     const panel = box._srcPanel;
-    panel._mods.push({ n: it.n, cost_type: it.cost_type || '', cost: it.cost || '', weight_type: it.weight_type || '', weight: it.weight || '', ref: it.ref || '', note: it.note || '' });
+    panel._mods.push({ n: it.n, cost_type: it.cost_type || '', cost: ((panel._combine === 'cascade' && it.costMult) ? it.costMult : (it.cost || '')), weight_type: it.weight_type || '', weight: it.weight || '', ref: it.ref || '', note: it.note || '' });
     _eqpModRenderList(panel);
     _eqpModRecalc(panel);
     box.remove();
@@ -23038,6 +23156,27 @@ window.SINGULAR_LIBRARY_CUSTOMIZATION=Object.freeze({traitPickerPriority:Object.
 // ===== DADOS MIGRADOS PARA gcs_lib.js =====
 // v0.0.65: nenhuma rotina da UI consulta diretamente as projeções GCS_LIB.
 // A fachada permanece apenas para compatibilidade; o consumo passa pela API RAW-first.
+// Notas da biblioteca GCS trazem scripts embutidos (tag script com self.attachedTo ? ... : "texto"). Sem avaliar o script, usamos o texto do ramo
+// "sem vínculo" (o que o GCS mostra na biblioteca); se não houver texto, o trecho some. Nunca exibe tags ou código.
+function _sgCleanNote(raw) {
+    let s = String(raw == null ? '' : raw);
+    if (s.indexOf('<script') < 0) return s.replace(/@([^@\n]+)@/g, '‹$1›').trim();
+    s = s.replace(/<script[^>]*>([\s\S]*?)<\/script>/gi, function (_, code) {
+        const m = String(code).match(/^\s*self\.attachedTo\s*\?[\s\S]*?:\s*("(?:[^"\\]|\\.)*"|`(?:[^`\\]|\\.)*`|'(?:[^'\\]|\\.)*')\s*$/);
+        return m ? m[1].slice(1, -1).replace(/\\(["'`\\])/g, '$1') : '';
+    });
+    return s.replace(/<[^>]+>/g, '').replace(/@([^@\n]+)@/g, '‹$1›').replace(/\s{2,}/g, ' ').trim();
+}
+window._sgCleanNote = _sgCleanNote;
+const _SG_ATTACK_MODS = new Set(['acurado','acompanhamento','agente sanguineo','agente de contato','agente respiratorio','divisor de armadura','aparar destrutivo','duplo','erosivo','tentativas adicionais','calor','incendiario','uso corpo a corpo','apenas defesa mental','ricochete','ataque surpresa','lamina de estocada','disparos rapidos','retardo, sobrenatural','opcoes de municao','multimunicao','cone','efeito de area','efeito colateral','flutuacao','fogo continuo','guiado','teleguiado','guiado ou teleguiado','imprecacao','de cima','jato','mobilidade','persistente','recuo adicional','resistivel','explosao','projecao dupla','trauma por impacto duplo','perigo','area seletiva','assinatura discreta','assinatura inexistente','assinatura discreta ou inexistente','aura','barreira','base sensorial']);
+const _SG_ATTACK_PREFIXES = ['fragmentacao','municao','sobretensao','baseado em','radiacao','ciclico','retardo','sintomas','subaquatico','atraso','impreciso','ataque corpo a corpo','sem ferimento','sem projecao','sem trauma por impacto','emanacao','dissipacao','bombardeio'];
+function _sgAttackTag(name) {
+    const key = String(name || '').toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+    const attack = !key.includes('proprio teste') && (_SG_ATTACK_MODS.has(key) || _SG_ATTACK_PREFIXES.some(prefix => key === prefix || key.startsWith(prefix + ',') || key.startsWith(prefix + ' ')));
+    return attack ? ' <span title="Modificador de ataque: só para Ataque Inato, Atribulação, Retenção e vantagens com Longa Distância" style="font-size:.58rem;border:1px solid var(--gold);border-radius:3px;padding:0 3px;color:var(--gold);white-space:nowrap">🔫 ataque</span>' : '';
+}
+window._sgAttackTag = _sgAttackTag;
+
 function _qHabMods(){ return window.SUGAR_LIBRARY_QUERY?.habModifiers?.() || []; }
 function _qEqpMods(){ const r = window.SUGAR_LIBRARY_QUERY?.eqpModifiers?.() || []; return r.map(x => (x && typeof x.cost === 'string' && /\bCF\b/.test(x.cost)) ? Object.assign({}, x, {cost: x.cost.replace(/\bCF\b/g, 'FC')}) : x); }   // v0.13.4: em português é FC (Fator de Custo), não CF
 function _qTraitModifiers(name){ return window.SUGAR_LIBRARY_QUERY?.traitModifiers?.(name) || []; }
@@ -23147,14 +23286,16 @@ function _invKgValue(v, singleGroupIsThousands){
     if (/lb|lbs|libra|libras/.test(raw)) return n * 0.5;
     return n;
 }
+const _FMT_KG = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:3});
+const _FMT_MONEY = new Intl.NumberFormat('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2});
 function _invKgDisplay(v, singleGroupIsThousands){
     const n = _invKgValue(v, singleGroupIsThousands);
     if (!Number.isFinite(n) || n === 0) return '0';
-    return n.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:3});
+    return _FMT_KG.format(n);
 }
 function _invMoneyDisplay(v){
     const n = _invNumber(v);
-    return n.toLocaleString('pt-BR',{minimumFractionDigits:0,maximumFractionDigits:2});
+    return _FMT_MONEY.format(n);
 }
 // Expostas no objeto global: são definidas aqui dentro do IIFE da camada RAW-first,
 // mas usadas como identificador solto por pickerFilter e outras funções fora do IIFE
@@ -23466,8 +23607,9 @@ function _rawRows0(domain){
             cost: r.cost != null ? String(r.cost) : '',
             weight_type: r.weight_type || '',
             weight: r.weight != null ? String(r.weight) : '',
-            note: r.note != null ? r.note : (r.notes || '')
-        }));
+            note: window._sgCleanNote(r.note != null ? r.note : (r.notes || r.local_notes || '')),
+            _doc: !(r.ref || r.reference || (r.cost != null && r.cost !== '') || (r.weight != null && r.weight !== '') || (Array.isArray(r.features) && r.features.length))
+        })).filter(m => !m._doc);   // v0.14.8: linhas só de texto (ex.: "Nota") não são modificadores
     }
     function habModifiers(){
         const enh = rawRows('enh_mods'), lim = rawRows('lim_mods');
@@ -23513,7 +23655,7 @@ function _rawRows0(domain){
             const raw = [...(enh || []), ...(lim || [])];
             out = raw.map(r => {
                 const rawCost = [r.cost, r.points, r.cost_adj, r.value].find(v => v !== null && v !== undefined && v !== '');
-                return mkHabTuple(r.name || '', rawCost ?? 0, r.reference || r.ref || '', !!r.can_level, !!r.disabled, r.notes || r.local_notes || '', r.cost_type || '');
+                return mkHabTuple(r.name || '', rawCost ?? 0, r.reference || r.ref || '', !!(r.can_level || Number(r.levels) > 0), !!r.disabled, window._sgCleanNote(r.notes || r.local_notes || ''), r.cost_type || '');
             });
         }
         // v0.4.7 — eliminação das variantes ESCOPADAS ("só 1/2D", "só Max", "Máximo...", "1/2D...")
@@ -24028,9 +24170,9 @@ function _traitModsForBase(baseName) {
         const addFlat = multFactor === null ? parseFlatAdd(rawAdj) : null;
         const pct = (multFactor === null && addFlat === null) ? parseAdj(rawAdj) : 0;
         const ref = m?.reference || m?.ref || '';
-        const perLevel = !!(m?.levels > 1 || m?.can_level || m?.per_level || m?.level_based);
+        const perLevel = !!(Number(m?.levels) > 0 || m?.can_level || m?.per_level || m?.level_based);
         const disabled = !!m?.disabled;
-        const note = m?.local_notes || m?.notes || m?.note || '';
+        const note = window._sgCleanNote(m?.local_notes || m?.notes || m?.note || '');
         return [name, pct, ref, perLevel, disabled, note, multFactor, addFlat];
     };
     try {
@@ -24098,6 +24240,7 @@ function habOpenModPicker(btn) {
         if (!list) return;
         // Retorna rótulo legível para variantes sem nota — usa função global getModHint
         function _mtBadge(name, pct, multFactor, addFlat) {
+            if (window._habVarKeyFor && window._habVarKeyFor(name)) return `<span style="color:var(--gold);flex-shrink:0;font-weight:bold;">variável</span>`;
             if (typeof multFactor === 'number') {
                 return `<span style="color:var(--gold);flex-shrink:0;font-weight:bold;">×${multFactor}</span>`;
             }
@@ -24125,7 +24268,7 @@ function habOpenModPicker(btn) {
                 style="padding:5px 12px 5px 22px;cursor:pointer;border-bottom:1px solid var(--border);font-size:0.68rem;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;"
                 onmouseenter="this.style.background='rgba(255,255,255,0.06)'" onmouseleave="this.style.background=''">
                 <span style="flex:1;min-width:0;">
-                    <span style="font-size:0.65rem;color:var(--text);font-weight:bold;">${escHtml(displayName)}</span>${window._sgSrcTag?window._sgSrcTag(name):''}
+                    <span style="font-size:0.65rem;color:var(--text);font-weight:bold;">${escHtml(name === 'Variável' ? name + (pct < 0 ? ' — limitação' : ' — ampliação') : displayName)}</span>${window._sgSrcTag?window._sgSrcTag(name):''}${window._sgAttackTag(name)}${porNivel?' <span style="opacity:.6;font-size:.58rem;">por nível</span>':''}
                     ${detail}
                     ${ref?`<span style="opacity:0.3;font-size:0.58rem;margin-left:2px;">${escHtml(ref)}</span>`:''}
                 </span>
@@ -24141,7 +24284,7 @@ function habOpenModPicker(btn) {
             return `<div onclick="habCloseModPicker();habAddMod('${escQ(name)}',${pct},${!!porNivel},${mf},${af})"
                 style="padding:7px 12px;cursor:pointer;border-bottom:1px solid var(--border);font-size:0.7rem;display:flex;justify-content:space-between;align-items:center;"
                 onmouseenter="this.style.background='rgba(255,255,255,0.07)'" onmouseleave="this.style.background=''">
-                <span style="flex:1;"><span>${escHtml(name)}${ref?` <span style="opacity:0.35;font-size:0.6rem;">${escHtml(ref)}</span>`:''}${window._sgSrcTag?window._sgSrcTag(name):''}</span>${noteHtml}</span>
+                <span style="flex:1;"><span>${escHtml(name === 'Variável' ? name + (pct < 0 ? ' — limitação' : ' — ampliação') : name)}${ref?` <span style="opacity:0.35;font-size:0.6rem;">${escHtml(ref)}</span>`:''}${window._sgSrcTag?window._sgSrcTag(name):''}${window._sgAttackTag(name)}${porNivel?' <span style="opacity:.6;font-size:.58rem;">por nível</span>':''}</span>${noteHtml}</span>
                 <span style="margin-left:8px;">${_mtBadge(name, pct, multFactor, addFlat)}</span>
             </div>`;
         }
@@ -24239,6 +24382,7 @@ function habOpenModPicker(btn) {
         }
 
         function renderGrouped(arr) {
+            if (window._habVarCollapse) arr = window._habVarCollapse(arr);
             // Aditivos (pontos fixos) primeiro, depois o restante na ordem de sempre.
             const sortedGroups = groupMods(arr).sort((a, b) => {
                 const aAdd = typeof a.items[0][7] === 'number' ? 0 : 1;
@@ -24275,14 +24419,15 @@ function habOpenModPicker(btn) {
         const base = window._habCurrentBase || '';
         const traitMods = _traitModsForBase(base);
         const filteredTrait = traitMods.filter(t => !nq || norm(t[0]).includes(nq));
+        const uniqueVariable = rows => { const seen = new Set(); return rows.filter(t => { if (norm(t[0]) !== 'variavel') return true; const key = JSON.stringify([t[1],t[3],t[4],t[5],t[6],t[7]]); if (seen.has(key)) return false; seen.add(key); return true; }); };
         if (filteredTrait.length) {
             html += sectionHeader('Específicos — ' + base);
-            html += renderGrouped(filteredTrait);
+            html += renderGrouped(uniqueVariable(filteredTrait));
         }
         // Seção geral
         if (filtered.length) {
             if (filteredTrait.length) html += sectionHeader('Gerais');
-            html += renderGrouped(filtered);
+            html += renderGrouped(uniqueVariable(filtered));
         }
         list.innerHTML = html || '<div style="padding:10px;color:var(--grey);font-size:0.7rem;text-align:center;">Nenhum resultado</div>';
     }
@@ -24373,6 +24518,7 @@ const MOD_AUTO_EFFECTS = {
     }
 };
 function habAddMod(name, pct, porNivel, multFactor, addFlat) {
+    { const _vk = window._habVarKeyFor && window._habVarKeyFor(name); if (_vk && typeof window._habVarPicker === 'function') { window._habVarPicker(null, _vk); return; } }   // v0.14.4: modificador de custo variável abre a calculadora
     // Modificador multiplicativo puro da biblioteca (ex. Frequência de Aparecimento do
     // Aliado, Favor): usa o tipo "Multiplicativo" do motor de custo, aplicado ANTES da
     // soma de porcentagens e fora do piso de -80% — nunca vira uma % comum.
@@ -25168,6 +25314,7 @@ function getModDisplayName(rawName, nivel, pct) {
     }
     const hint=getModHint(rawName,pct,nivel);
     if(hint)return clean+' '+hint;
+    if(nivel===true)return clean;
     if(nivel)return clean+' (Nv:'+nivel+')';
     return clean;
 }
@@ -27246,7 +27393,6 @@ window.onload = async () => {
     _tabAssignSections();
     try { if (!window.__moduloAvancadoAtivo && typeof window._purgeCascasAvancadas === 'function') window._purgeCascasAvancadas(true); } catch (e) {}
     window._libraryRegistry = _libRegistryGet();
-    if (!window._catalogBase) window._catalogBase = _cloneLibCatalog(window.GCS_LIB);
     try { window._sheetMode = localStorage.getItem('gurps-sheet-mode') || 'criacao'; } catch(e) { window._sheetMode = 'criacao'; }
     setMainTab('principal');
     setPrincipalSubtab('atributos');
@@ -29387,7 +29533,7 @@ window.addEventListener('keydown',e=>{if(e.key==='Escape'){on=false;clear();b.se
   var started = false;
   async function run() {
     if (started) return; started = true;
-    await frame(); await wait(350);
+    await frame();
     hideBoot();
     try { await loadLibrary(); await loadModule(); } catch (_) {}
     endChip();
