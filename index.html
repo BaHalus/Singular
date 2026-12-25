@@ -18,7 +18,7 @@
     + '@media print{#sg-boot,#sg-chip{display:none!important}}';
   document.head.appendChild(st);
   var d = document.createElement('div'); d.id = 'sg-boot'; d.setAttribute('role', 'status'); d.setAttribute('aria-live', 'polite');
-  d.innerHTML = '<div class="sgb-card"><div class="sgb-title">Singular-v2</div><div class="sgb-ver">v0.14.21</div><div class="sgb-bar"><i></i></div>'
+  d.innerHTML = '<div class="sgb-card"><div class="sgb-title">Singular-v2</div><div class="sgb-ver">v0.14.23</div><div class="sgb-bar"><i></i></div>'
     + '<ul><li class="on">⏳ Carregando o programa…</li><li>○ Biblioteca</li><li>○ Módulo avançado</li></ul></div>';
   document.documentElement.appendChild(d);
 })();
@@ -792,9 +792,9 @@ setTimeout(()=>{window.updateAll();},700);
 <!-- v0.0.138: picker de Raça/Meta usa exatamente o catálogo projetado (inclui GCT); modos pkg_* reconhecidos pelo gate do picker. -->
 <!-- SINGULAR v0.0.138: catálogos Raça/Meta separados, projeção completa de .gct e modificadores específicos de FA/Mo. -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Singular-v2 0.14.21</title>
+    <title>Singular-v2 0.14.23</title>
     <!-- ⚠️ FONTE ÚNICA DA VERSÃO: edite o content da meta abaixo para subir de versão. Nenhum outro lugar do arquivo deve carregar este número. -->
-    <meta name="app-version" content="0.14.21">
+    <meta name="app-version" content="0.14.23">
     <link rel="manifest" href="manifest.webmanifest">
     <meta name="theme-color" content="#0b0b0b">
     <meta name="mobile-web-app-capable" content="yes">
@@ -6843,6 +6843,7 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
 (function () {
   'use strict';
   const P = window.SINGULAR_PODERES; if (!P || !P.VARMODS) return;
+  const LDV_FAIXAS = [[2000, 0], [1000, 10], [500, 20], [200, 30], [100, 40], [50, 50], [20, 60], [10, 70], [5, 80]];   // distância típica mínima → custo (%); abaixo de 5 m vale +90%
   const CDT = n => n <= 1 ? 0 : n === 2 ? 40 : n === 3 ? 50 : n <= 7 ? 70 : n <= 15 ? 100 : n <= 30 ? 150 : n <= 70 ? 200 : n <= 150 ? 250 : 300;
   const EXTRA = [   // v0.0.307: tabelas fixas do Módulo Básico (pág. 105), antes só no ajudante de Ataque Inato
     {key: 'x-divisor', kind: 'a', name: 'Divisor de Armadura', src: 'Módulo Básico, pág. 105', rule: 'Ataque Inato: o alvo conta a RD dividida pelo divisor. Custo: (2) +50%, (3) +100%, (5) +150%, (10) +200%.',
@@ -6893,7 +6894,33 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
       compute: v => { const w = Math.max(1, Math.min(1000, Math.round(Number(v.w) || 1))); return {label: 'Cone, ' + w + (w === 1 ? ' metro' : ' metros'), pct: 50 + 10 * w}; }},
     {key: 'x-area', kind: 'a', name: 'Efeito de Área', src: 'Módulo Básico, pág. 105', rule: 'Afeta uma área ao redor do alvo: +50% para 2 m de raio, e +50% a cada vez que o raio dobra.',
       controls: [{id: 'r', type: 'select', label: 'Raio', def: '1', opts: [['2 metros  +50%', '1'], ['4 metros  +100%', '2'], ['8 metros  +150%', '3'], ['16 metros  +200%', '4'], ['32 metros  +250%', '5'], ['64 metros  +300%', '6'], ['128 metros  +350%', '7']]}],
-      compute: v => { const k = Math.max(1, Math.floor(Number(v.r) || 1)); return {label: 'Efeito de Área, ' + 2 * Math.pow(2, k - 1) + ' metros', pct: 50 * k}; }}
+      compute: v => { const k = Math.max(1, Math.floor(Number(v.r) || 1)); return {label: 'Efeito de Área, ' + 2 * Math.pow(2, k - 1) + ' metros', pct: 50 * k}; }},
+    {key: 'x-ldv', kind: 'a', name: 'Alcance Ampliado, LDV', alias: ['Alcance Ampliado, Linha de Visão'], src: 'Power-Ups 4, pág. 15',
+      rule: 'Alcança qualquer coisa que o usuário possa ver com a própria visão (binóculos ópticos valem; sinal de TV remoto não). O custo cai conforme a distância típica da vantagem: menos de 5 m +90%; 5 m +80%; 10 m +70%; 20 m +60%; 50 m +50%; 100 m +40%; 200 m +30%; 500 m +20%; 1.000 m +10%; 2.000 m ou mais +0%. Entre dois valores, use o menor. Incompatível com Base Sensorial (Reversa).',
+      controls: [{id: 'd', type: 'number', label: 'Distância típica da vantagem (metros)', min: 1, max: 100000, def: 10}],
+      compute: v => {
+        const d = Math.max(1, Math.min(100000, Math.round(Number(v.d) || 1)));
+        const faixa = LDV_FAIXAS.find(f => d >= f[0]);
+        return {label: 'Alcance Ampliado, LDV, distância típica ' + d + (d === 1 ? ' metro' : ' metros'), pct: faixa ? faixa[1] : 90};
+      }},
+    {key: 'x-ucc', kind: 'a', name: 'Uso Corpo a Corpo', src: 'Power-Ups 4, pág. 19; Módulo Básico, pág. 112',
+      rule: 'Permite usar um ataque à distância também em combate corpo a corpo. Custa +40% mais o valor da limitação Ataque Corpo a Corpo equivalente (Alcance 1-4: +25%; Alcance C, Sem Aparar: +5%). Se alternar de modo exigir uma manobra Preparar, subtraia 5% do valor final; o resultado nunca fica abaixo de +5%.',
+      controls: [
+        {id: 'a', type: 'select', label: 'Alcance corpo a corpo', def: 'c', opts: [['C  (Ataque Corpo a Corpo −30%)', 'c'], ['C,1 ou 1,2 ou 2,3  (−20%)', 'c1'], ['1 ou 2  (−25%)', '12'], ['1 a 4  (−15%)', '14']]},
+        {id: 'sa', type: 'check', label: 'Não pode aparar (−5% a mais na limitação)', def: false},
+        {id: 'pr', type: 'check', label: 'Alternar entre os modos exige manobra Preparar (−5% no valor final)', def: false}
+      ],
+      compute: v => {
+        const lim = {c: -30, c1: -20, '12': -25, '14': -15}[String(v.a)] || -30;
+        let pct = 40 + lim + (v.sa ? -5 : 0);
+        if (v.pr) pct = Math.max(5, pct - 5);
+        const alc = {c: 'C', c1: 'C,1 ou 1,2 ou 2,3', '12': '1 ou 2', '14': '1 a 4'}[String(v.a)] || 'C';
+        return {label: 'Uso Corpo a Corpo, Alcance ' + alc + (v.sa ? ', Sem Aparar' : '') + (v.pr ? ', exige Preparar' : ''), pct};
+      }},
+    {key: 'x-conf', kind: 'a', name: 'Confiável', src: 'Power-Ups 4, pág. 16',
+      rule: 'Bônus em todos os testes para usar a habilidade, cumulativo com talento de poder. Custa +5% por +1 de bônus, até +10 (+50%). Não está disponível para ataques à distância: use Acurado.',
+      controls: [{id: 'n', type: 'number', label: 'Bônus nos testes (+1 a +10)', min: 1, max: 10, def: 1}],
+      compute: v => { const n = Math.max(1, Math.min(10, Math.round(Number(v.n) || 1))); return {label: 'Confiável +' + n, pct: 5 * n}; }}
   ];
   const V = P.VARMODS.concat(EXTRA);
   const computeVar = (k, v) => { const e = EXTRA.find(x => x.key === k); return e ? e.compute(v) : P.varCompute(k, v); };
@@ -6952,9 +6979,9 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
   }
   window._habVarPicker = openPicker;
   // v0.14.4 — lista única: os modificadores de custo variável saem da lista comum como UMA linha cada ("variável") e abrem a calculadora.
-  const VAR_LIST = {afeta: 1, temporal: 1, ambiental: 1, custapv: 1, dificil: 1, especifico: 1, glamour: 1, 'x-area': 1, 'x-cone': 1, 'x-acesso': 1, 'x-acomp': 1};
+  const VAR_LIST = {afeta: 1, temporal: 1, ambiental: 1, custapv: 1, dificil: 1, especifico: 1, glamour: 1, 'x-area': 1, 'x-cone': 1, 'x-acesso': 1, 'x-acomp': 1, 'x-ldv': 1, 'x-ucc': 1, 'x-conf': 1};
   const nkey = s => String(s || '').toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-  const varOf = name => { const k = nkey(name); return V.find(v => VAR_LIST[v.key] && nkey(v.name) === k) || null; };
+  const varOf = name => { const k = nkey(name); return V.find(v => VAR_LIST[v.key] && (nkey(v.name) === k || (v.alias || []).some(a => nkey(a) === k))) || null; };
   window._habVarKeyByLabel = label => { const l = nkey(label); const v = V.find(x => x.mmOnly && l.indexOf(nkey(x.mmLabel)) === 0); return v ? v.key : null; };
   window._habVarName = key => { const v = V.find(x => x.key === key); return v ? v.name : ''; };
   window._habVarKeyFor = name => { const v = varOf(name); return v ? v.key : null; };
@@ -6972,6 +6999,76 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
   document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#hab-var-btn')) { e.preventDefault(); openPicker(); } }, true);
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', inject, {once: true}); else inject();
   setTimeout(inject, 300);
+})();
+
+/* v0.14.23 — AVISO DE MODIFICADORES INCOMPATÍVEIS: o construtor de HAB avisa (sem bloquear) quando dois modificadores da lista não podem ser combinados.
+   O que é incompatível fica declarado em RULES (dados); check(nomes) é a função pura que acha os pares; a tela só mostra o resultado.
+   O reconhecimento é pelo nome da linha (sem acento, maiúscula ou pontuação), então vale também para as linhas das calculadoras ("Cone, 5 metros"). */
+(function () {
+  'use strict';
+  const norm = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/\p{Mn}/gu, '').replace(/[^a-z0-9]+/g, ' ').trim();
+  const M = (pre, o) => ({pre: norm(pre), has: ((o && o.has) || []).map(norm), not: ((o && o.not) || []).map(norm)});
+  const hit = (m, n) => (n === m.pre || n.startsWith(m.pre + ' ')) && m.has.every(h => n.includes(h)) && !m.not.some(x => n.includes(x));
+  const L = (...xs) => xs.map(x => typeof x === 'string' ? M(x) : x);
+  const PENETRACAO = [L('divisor de armadura'), [M('acompanhamento', {not: ['universal']})], [M('acompanhamento', {has: ['universal']})], L('agente de contato'), L('agente sanguineo'), L('agente respiratorio'), L('imprecacao'), [M('sobretensao', {has: ['arqueada']})], L('apenas defesa mental')];
+  const MUNICAO = [L('municao perfurante', 'municao pa'), L('municao de ponta oca', 'municao po'), L('municao multipla', 'multiplas municoes')];
+  const SEMPRE_ATIVA = L('sempre ativa');
+  const RULES = [
+    {tipo: 'unico', membros: PENETRACAO, motivo: 'são modificadores de penetração, que não podem ser combinados entre si.', fonte: 'Módulo Básico, pág. 102–108; Power-Ups 4, pág. 14, 19 e 21'},
+    {tipo: 'unico', membros: MUNICAO, motivo: 'só uma opção de munição pode ser escolhida; para usar as duas, compre Multimunição.', fonte: 'Power-Ups 4, pág. 18'},
+    {tipo: 'par', a: L('baseado em st'), b: L('efeito de area', 'agente sanguineo', 'cone', 'agente de contato', 'ciclico', 'explosao', 'acompanhamento', 'jato', 'imprecacao', 'atraso', 'resistivel', 'agente respiratorio', 'base sensorial', 'bombardeio', 'emanacao', 'persistente', 'mobilidade', 'area seletiva', 'dissipacao', 'flutuacao', 'erosivo', 'barreira'),
+      motivo: 'Baseado em ST não combina com modificadores que não servem a um ataque motor, nem com os que dependem deles.', fonte: 'Power-Ups 4, pág. 20'},
+    {tipo: 'par', a: L('cone'), b: L('acurado', 'ataque corpo a corpo', 'aura', 'efeito de area', 'emanacao', 'fogo continuo', 'impreciso', 'jato'), motivo: 'o Cone não pode ser combinado com este modificador.', fonte: 'Módulo Básico, pág. 104'},
+    {tipo: 'par', a: L('jato'), b: L('acompanhamento', 'armas brancas', 'aura', 'cone', 'efeito de area', 'fogo continuo'), motivo: 'o Jato não pode ser combinado com este modificador.', fonte: 'Módulo Básico, pág. 106–107'},
+    {tipo: 'par', a: L('mobilidade'), b: L('flutuacao'), motivo: 'Mobilidade e Flutuação são mutuamente exclusivas.', fonte: 'Módulo Básico, pág. 108'},
+    {tipo: 'par', a: L('reflexiva'), b: [].concat(SEMPRE_ATIVA, L('defesa ativa', 'normalmente ativa')), motivo: 'Reflexiva é incompatível com Sempre Ativa, Defesa Ativa e Normalmente Ativa.', fonte: 'Power-Ups 4, pág. 16'},
+    {tipo: 'par', a: L('efeito seletivo', 'area seletiva'), b: SEMPRE_ATIVA, motivo: 'modificador seletivo não combina com Sempre Ativa (sem escolher quem é afetado, seria só uma limitação).', fonte: 'Power-Ups 4, pág. 16'},
+    {tipo: 'par', a: L('alcance ampliado ldv', 'alcance ampliado linha de visao'), b: [M('base sensorial', {has: ['reversa']})], motivo: 'Alcance Ampliado, LDV equivale à Base Sensorial (Reversa) do Poderes; os dois são incompatíveis.', fonte: 'Power-Ups 4, pág. 15'},
+    {tipo: 'par', a: [M('assinatura discreta', {has: ['variavel']})], b: [M('assinatura discreta', {not: ['variavel']}), M('assinatura inexistente')], motivo: 'Assinatura Discreta, Variável substitui Assinatura Discreta e Assinatura Inexistente; use um ou outro.', fonte: 'Power-Ups 4, pág. 15; Módulo Básico, pág. 103'},
+    {tipo: 'par', a: L('disparos rapidos'), b: L('recuo adicional'), motivo: 'Disparos Rápidos é incompatível com Recuo Adicional.', fonte: 'Power-Ups 4, pág. 21; Módulo Básico, pág. 114'}
+  ];
+  const check = nomes => {
+    const ns = nomes.map(norm), out = [], vistos = new Set();
+    const achar = lista => ns.map((n, i) => lista.some(m => hit(m, n)) ? i : -1).filter(i => i >= 0);
+    const push = (i, j, r) => { const k = i < j ? i + '|' + j : j + '|' + i; if (i === j || vistos.has(k)) return; vistos.add(k); out.push({a: nomes[i], b: nomes[j], motivo: r.motivo, fonte: r.fonte}); };
+    RULES.forEach(r => {
+      if (r.tipo === 'unico') {
+        const grupos = r.membros.map(achar);
+        for (let x = 0; x < grupos.length; x++) for (let y = x + 1; y < grupos.length; y++) grupos[x].forEach(i => grupos[y].forEach(j => push(i, j, r)));
+      } else {
+        const B = achar(r.b); achar(r.a).forEach(i => B.forEach(j => push(i, j, r)));
+      }
+    });
+    return out;
+  };
+  window.SINGULAR_INCOMPAT = {RULES, check};
+  const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+  const nomesDaLista = () => [...document.querySelectorAll('#hab-mod-list > div')].map(d => { const i = d.querySelector('input[placeholder="Nome"], input.mod-name'); return i ? i.value.trim() : ''; }).filter(Boolean);
+  const render = () => {
+    const total = document.getElementById('hab-pct-total'); if (!total) return;
+    let box = document.getElementById('hab-incompat');
+    if (!box) {
+      box = document.createElement('div'); box.id = 'hab-incompat'; box.setAttribute('role', 'alert');
+      box.style.cssText = 'display:none;border:1px solid var(--neg);border-radius:6px;padding:7px 9px;font-size:.68rem;line-height:1.45;color:var(--text);white-space:normal;overflow-wrap:anywhere';
+      const linha = total.parentElement.parentElement; linha.parentElement.insertBefore(box, linha.nextSibling);
+    }
+    const achados = check(nomesDaLista());
+    box.style.display = achados.length ? 'block' : 'none';
+    box.innerHTML = achados.map(c => '<div style="margin:2px 0">⚠ <b>' + esc(c.a) + '</b> e <b>' + esc(c.b) + '</b>: ' + esc(c.motivo) + ' <i style="color:var(--grey)">(' + esc(c.fonte) + ')</i></div>').join('');
+  };
+  const seguro = () => { try { render(); } catch (e) { console.error(e); } };
+  const original = window.habRecalc;
+  if (typeof original === 'function') window.habRecalc = function () { const r = original.apply(this, arguments); seguro(); return r; };   // digitação do nome nas linhas
+  const observar = () => {   // linhas adicionadas, removidas ou recriadas (inclusive pelas funções internas, que não passam por window.habRecalc)
+    const lista = document.getElementById('hab-mod-list');
+    if (!lista || lista._incompatObs) return;
+    lista._incompatObs = new MutationObserver(seguro);
+    lista._incompatObs.observe(lista, {childList: true});
+    lista.addEventListener('input', seguro, true);   // captura: as linhas interrompem a propagação do evento ao digitar
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', observar, {once: true}); else observar();
+  window.addEventListener('load', observar);
+  setTimeout(observar, 300);
 })();
 
 /* v0.0.302 — HAB DENTRO DA ATRIBULAÇÃO: nos efeitos Vantagem, Vantagem Anulada e Desvantagem dá para montar a vantagem/desvantagem como uma mini-HAB (base, pts/nível, nível e modificadores) ou escolher da lista de Habilidades; o percentual do efeito sai do custo dessa HAB (+10% por ponto na Vantagem; +1% por ponto nos outros).
@@ -7032,7 +7129,7 @@ if (!window.__singularLateWrap) window.__singularLateWrap = function (fn) {
       return {name: 'Penalidade em Atributo, ' + (a.map(x => x[0] + ' −' + num(x[1])).join(', ') || '—') + suf, pct: f(a.reduce((t, x) => t + num(x[1]) * x[2], 0))};
     }
     const label = {desv: 'Desvantagem', vanul: 'Vantagem Anulada', vant: 'Vantagem'}[e.t], per = e.t === 'vant' ? 10 : 1;
-    const pts = e.hab ? Math.abs(habCost(e.hab)) : num(e.pts), nm = e.hab ? (e.hab.name + (e.hab.form && e.hab.modelName ? ' (' + e.hab.modelName + ')' : '')) : e.nm;   /* v0.14.21: o nome do modelo entra no modificador */
+    const pts = e.hab ? Math.abs(habCost(e.hab)) : num(e.pts), nm = e.hab ? (e.hab.name + (e.hab.form && e.hab.modelName ? ' (' + e.hab.modelName + ')' : '')) : e.nm;   /* v0.14.23: o nome do modelo entra no modificador */
     return {name: label + (nm ? ', ' + nm : '') + suf, pct: f(pts * per)};
   }
   function pickHab(ef, redraw) {
@@ -8649,7 +8746,7 @@ html[data-theme="windows95"]{--fg-fa-color:#005100}
 
 
 <div id="toolbar">
-    <div id="toolbar-brand" aria-label="Nome e versão do programa">Singular-v2 <span class="tb-version">v0.14.21</span></div>
+    <div id="toolbar-brand" aria-label="Nome e versão do programa">Singular-v2 <span class="tb-version">v0.14.23</span></div>
     <div id="config-bar">
         <button class="tb-btn" id="btn-undo" onclick="histUndo()" title="Desfazer" aria-label="Desfazer" style="opacity: 0.35;" disabled="">↩<span id="undo-count" class="tb-count">0</span></button>
         <button class="tb-btn" id="btn-redo" onclick="histRedo()" title="Refazer" aria-label="Refazer" disabled="" style="opacity: 0.35;">↪<span id="redo-count" class="tb-count">0</span></button>
@@ -19384,7 +19481,7 @@ function _gcsExtractTrait(r) {
     const weapons = r.weapons || [];
     const fallback = ppl ? basePts + ppl * levels : basePts;
     let finalPoints = (calc.points != null) ? calc.points : fallback;
-    // v0.14.21 — arquivos de versões antigas (sem "calc") com níveis E modificadores: o total é recalculado pelo motor de custo
+    // v0.14.23 — arquivos de versões antigas (sem "calc") com níveis E modificadores: o total é recalculado pelo motor de custo
     // (antes ficava só base + pontos por nível, ignorando os modificadores). Sem níveis, base_points já era o total final.
     if (calc.points == null && ppl && modifiers.length && typeof calcModifierCost === 'function') {
         try {
@@ -21303,7 +21400,7 @@ function _gcsNativeTrait(row, kind) {
     // o valor exibido já é o final — então não se despeja base_points, mantendo a ida-e-volta estável.
     const isHabFlat = (row.dataset.hab === '1' && !hasPpl);
     if (!isHabFlat && baseSrc != null) out.base_points = _gcsSafeNum(baseSrc, pts);
-    if (isHabFlat && habModsList.length && baseSrc != null && baseSrc !== '') { out.base_points = _gcsSafeNum(baseSrc, pts); out._baseExplicit = true; }   // v0.14.21: com modificadores, o GCS recalcula a partir do custo base original
+    if (isHabFlat && habModsList.length && baseSrc != null && baseSrc !== '') { out.base_points = _gcsSafeNum(baseSrc, pts); out._baseExplicit = true; }   // v0.14.23: com modificadores, o GCS recalcula a partir do custo base original
     if (pplRaw != null) out.points_per_level = _gcsSafeNum(pplRaw, 0);
     if (lvl !== '' && lvl != null) out.levels = String(_gcsSafeNum(lvl, 1));
     if (kind === 'disadvantage') out.categories = ['Desvantagem'];
@@ -21504,7 +21601,7 @@ function _gcsModTrait(n) {
         if (base !== 0) o.base_points = base;
     }
     if (Array.isArray(n.features) && n.features.length) o.features = n.features;
-    o.calc = { points: pts };   // v0.14.21: total já calculado pela ficha; o GCS recalcula, mas a importação do próprio app lê daqui
+    o.calc = { points: pts };   // v0.14.23: total já calculado pela ficha; o GCS recalcula, mas a importação do próprio app lê daqui
     return o;
 }
 function _gcsModSkill(n) {
