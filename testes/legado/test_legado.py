@@ -4,16 +4,22 @@
 Uso:  python test_legado.py caminho/para/index.html [pasta_de_fixtures]
 
 Para cada versão em fixtures/ confere:
-  1) o estado salvo (getState) abre na versão atual com os mesmos traços, pontos e modificadores;
+  1) o estado salvo (getState) abre na versão atual com os mesmos traços, perícias, itens e totais;
   2) salvar e reabrir na versão atual não altera nada;
-  3) o .gcs exportado pela versão antiga importa com os mesmos nomes, pontos e modificadores.
+  3) o .gcs exportado pela versão antiga importa com os mesmos dados.
 Requer: pip install playwright && playwright install chromium
 """
 import json, sys, pathlib
 from playwright.sync_api import sync_playwright
+from comum import RESUMO_JS
 
 AQUI = pathlib.Path(__file__).parent
-RESUMO_JS = """()=>{const rows=[...document.querySelectorAll('.item-list-row[data-hab="1"]')].map(r=>({nome:(r.querySelector('span[contenteditable]')||r).textContent.trim(),pts:r.querySelector('.pts-input')?.value??'',base:r.dataset.habBasePts??'',ppl:r.dataset.habPpl??'',nivel:r.dataset.habLvl??'',mods:(()=>{try{return JSON.parse(r.dataset.habMods||'[]').map(m=>[m.name,m.pct??m.value??m.factor??0])}catch(e){return 'invalido'}})()}));rows.sort((a,b)=>a.nome.localeCompare(b.nome));return rows}"""
+CHAVES = {
+    "tracos": lambda r: r["nome"],
+    "pericias": lambda r: r["nome"] + "|" + r["espec"],
+    "itens": lambda r: "|".join(r["celulas"]),
+}
+CAMPOS_BASE_DO_TRACO = {"base", "ppl", "nivel"}
 
 
 def abrir(browser, html):
@@ -25,17 +31,28 @@ def abrir(browser, html):
     return pg
 
 
-def diferencas(esperado, obtido, comparar_base=True):
-    campos = ["nome", "pts", "mods"] + (["base", "ppl", "nivel"] if comparar_base else [])
-    por_nome = {r["nome"]: r for r in obtido}
+def diferencas(esperado, obtido, ignorar_base=False):
+    """Compara só as seções presentes em `esperado` (fixtures antigas podem ter só os traços)."""
     dif = []
-    for e in esperado:
-        o = por_nome.get(e["nome"])
-        if o is None:
-            dif.append(f"falta o traço {e['nome']!r}")
+    for secao, chave in CHAVES.items():
+        if secao not in esperado:
             continue
-        dif += [f"{e['nome']}: {c} era {e[c]!r} e agora é {o[c]!r}" for c in campos if e[c] != o[c]]
-    dif += [f"traço inesperado {n!r}" for n in por_nome.keys() - {e["nome"] for e in esperado}]
+        por_chave = {chave(r): r for r in obtido[secao]}
+        for e in esperado[secao]:
+            o = por_chave.get(chave(e))
+            if o is None:
+                dif.append(f"{secao}: falta {chave(e)!r}")
+                continue
+            for campo, valor in e.items():
+                if ignorar_base and secao == "tracos" and campo in CAMPOS_BASE_DO_TRACO:
+                    continue
+                if valor != o[campo]:
+                    dif.append(f"{secao}: {chave(e)!r} {campo} era {valor!r} e agora é {o[campo]!r}")
+        esperadas = {chave(e) for e in esperado[secao]}
+        dif += [f"{secao}: inesperado {c!r}" for c in por_chave.keys() - esperadas]
+    for campo, valor in esperado.get("totais", {}).items():
+        if valor != obtido["totais"][campo]:
+            dif.append(f"totais: {campo} era {valor!r} e agora é {obtido['totais'][campo]!r}")
     return dif
 
 
@@ -44,19 +61,23 @@ def aplicar_estado(pg, estado):
     pg.wait_for_timeout(800)
 
 
+def ler_esperado(arq):
+    dados = json.loads(arq.read_text(encoding="utf-8"))
+    return {"tracos": dados} if isinstance(dados, list) else dados
+
+
 def main(html, pasta=None):
-    global FIXTURES
-    FIXTURES = pathlib.Path(pasta) if pasta else AQUI / "fixtures"
+    fixtures = pathlib.Path(pasta) if pasta else AQUI / "fixtures"
     falhas = 0
     with sync_playwright() as p:
         browser = p.chromium.launch(args=["--allow-file-access-from-files"])
-        for arq in sorted(FIXTURES.glob("*.esperado.json")):
+        for arq in sorted(fixtures.glob("*.esperado.json")):
             versao = arq.name.replace(".esperado.json", "")
-            esperado = json.loads(arq.read_text(encoding="utf-8"))
+            esperado = ler_esperado(arq)
             relatorio, erros = [], []
 
             pg = abrir(browser, html)
-            aplicar_estado(pg, (FIXTURES / f"{versao}.state.json").read_text(encoding="utf-8"))
+            aplicar_estado(pg, (fixtures / f"{versao}.state.json").read_text(encoding="utf-8"))
             relatorio.append(("abrir estado salvo", diferencas(esperado, pg.evaluate(RESUMO_JS))))
             novo = pg.evaluate("JSON.stringify(getState())")
             erros += pg.erros
@@ -68,14 +89,14 @@ def main(html, pasta=None):
             erros += pg.erros
             pg.close()
 
-            gcs = FIXTURES / f"{versao}.gcs.json"
+            gcs = fixtures / f"{versao}.gcs.json"
             if gcs.exists() and gcs.read_text(encoding="utf-8").strip():
                 pg = abrir(browser, html)
                 pg.evaluate("(t)=>{document.getElementById('import-textarea').value=t;importFromText()}", gcs.read_text(encoding="utf-8"))
                 pg.wait_for_timeout(500)
                 pg.evaluate("document.getElementById('reset-modal-confirm-btn').click()")
                 pg.wait_for_timeout(2500)
-                relatorio.append(("importar .gcs", diferencas(esperado, pg.evaluate(RESUMO_JS), comparar_base=False)))
+                relatorio.append(("importar .gcs", diferencas(esperado, pg.evaluate(RESUMO_JS), ignorar_base=True)))
                 erros += pg.erros
                 pg.close()
 
